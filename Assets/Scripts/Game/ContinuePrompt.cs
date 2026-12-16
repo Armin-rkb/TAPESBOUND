@@ -1,16 +1,22 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 
 /// <summary>
-/// Asks "Continue / New game" in the text box on the first screen when there is a saved game.
+/// Asks "Continue / New game / Acts" in the text box on the first screen ("New game / Acts" without a save).
+/// Acts opens the act select, answering No there comes back here.
 /// Works with touch (tap an option) and keys or a controller (pick one, confirm with Space or A).
 /// </summary>
 public static class ContinuePrompt
 {
     public const string Question = "There is a saved game.";
+    public const string NoSaveQuestion = "Start a new game?";
     public const string ContinueOption = "Continue";
     public const string NewGameOption = "New game";
+    public const string ActsOption = "Acts";
+
+    private enum Answer { Continue, NewGame, Acts }
 
     // Above the screen fader.
     private const int OnTopOrder = 1000;
@@ -22,12 +28,12 @@ public static class ContinuePrompt
 
     /// <summary>
     /// Ask and wait for the answer. Picking Continue loads the save; New game deletes it and the
-    /// current scene goes on. Does nothing without a save or a text box.
+    /// current scene goes on; an act from Acts starts that act. Does nothing without a text box.
     /// </summary>
     public static IEnumerator Ask()
     {
         IsLoadingSave = false;
-        if (!SaveGame.HasSave || DialogueManager.instance == null)
+        if (DialogueManager.instance == null)
         {
             yield break;
         }
@@ -41,41 +47,81 @@ public static class ContinuePrompt
             canvas.sortingOrder = OnTopOrder;
         }
 
-        bool? isContinuing = null;
-        DialogueOptions prompt = Create(() => isContinuing = true, () => isContinuing = false);
-        DialogueManager.instance.EnqueueDialogue(prompt);
+        while (true)
+        {
+            Answer? answer = null;
+            DialogueOptions prompt = SaveGame.HasSave
+                ? Create(() => answer = Answer.Continue, () => answer = Answer.NewGame, () => answer = Answer.Acts)
+                : CreateWithoutSave(() => answer = Answer.NewGame, () => answer = Answer.Acts);
+            DialogueManager.instance.EnqueueDialogue(prompt);
+            yield return new WaitUntil(() => answer.HasValue && !DialogueManager.instance.IsOpen);
+            Object.Destroy(prompt);
 
-        yield return new WaitUntil(() => isContinuing.HasValue && !DialogueManager.instance.IsOpen);
-        Object.Destroy(prompt);
+            if (answer.Value == Answer.Acts)
+            {
+                // Pick an act, or answer No and get this question again.
+                ActSelect.Ask();
+                yield return new WaitUntil(() => !DialogueManager.instance.IsOpen);
+                if (ActSelect.IsStarting)
+                {
+                    IsLoadingSave = true;
+                    break;
+                }
+                continue;
+            }
+
+            if (answer.Value == Answer.Continue && SaveGame.Continue())
+            {
+                IsLoadingSave = true;
+            }
+            else if (SaveGame.HasSave)
+            {
+                SaveGame.NewGame(false);
+            }
+            break;
+        }
+
         if (canvas != null)
         {
             canvas.sortingOrder = sortingOrder;
-        }
-
-        if (isContinuing.Value && SaveGame.Continue())
-        {
-            IsLoadingSave = true;
-        }
-        else
-        {
-            SaveGame.NewGame(false);
         }
     }
 
     /// <summary>
     /// The question in the same style as every other choice in the game.
     /// </summary>
-    public static DialogueOptions Create(UnityAction a_onContinue, UnityAction a_onNewGame)
+    public static DialogueOptions Create(UnityAction a_onContinue, UnityAction a_onNewGame, UnityAction a_onActs = null)
     {
-        DialogueOptions prompt = ScriptableObject.CreateInstance<DialogueOptions>();
-        prompt.name = "Continue Prompt";
-        prompt.dialogueEvents = new DialogueEvent.Event[0];
-        prompt.dialogueInfo = new[] { new DialogueBase.Info { text = Question } };
-        prompt.optionsInfo = new[]
+        DialogueOptions prompt = NewPrompt(Question);
+        List<DialogueOptions.Options> options = new List<DialogueOptions.Options>
         {
             CreateOption(ContinueOption, a_onContinue),
             CreateOption(NewGameOption, a_onNewGame)
         };
+        if (a_onActs != null)
+        {
+            options.Add(CreateOption(ActsOption, a_onActs));
+        }
+        prompt.optionsInfo = options.ToArray();
+        return prompt;
+    }
+
+    /// <summary>
+    /// The first question of a game without a save: from the start, or pick an act.
+    /// </summary>
+    public static DialogueOptions CreateWithoutSave(UnityAction a_onNewGame, UnityAction a_onActs)
+    {
+        DialogueOptions prompt = NewPrompt(NoSaveQuestion);
+        prompt.optionsInfo = new[] { CreateOption(NewGameOption, a_onNewGame), CreateOption(ActsOption, a_onActs) };
+        return prompt;
+    }
+
+    private static DialogueOptions NewPrompt(string a_text)
+    {
+        DialogueOptions prompt = ScriptableObject.CreateInstance<DialogueOptions>();
+        prompt.name = "Continue Prompt";
+        prompt.dialogueEvents = new DialogueEvent.Event[0];
+        prompt.dialogueInfo = new[] { new DialogueBase.Info { text = a_text } };
         return prompt;
     }
 

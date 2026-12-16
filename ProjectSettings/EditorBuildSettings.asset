@@ -15,6 +15,12 @@ EditorBuildSettings:
     path: Assets/Scenes/MC Livingroom.unity
     guid: 9b8bdb05a31869e4892e7d384e96fbb9
   - enabled: 1
+    path: Assets/Scenes/MC Dad Room.unity
+    guid: 2ef8c26ce7ceb5f4d8cd3dc3a56a9cf9
+  - enabled: 1
+    path: Assets/Scenes/MC Bathroom.unity
+    guid: 62994a44b66653e49bf4bd2489222264
+  - enabled: 1
     path: Assets/Scenes/City.unity
     guid: 2cda990e2423bbf4892e6590ba056729
   m_configObjects: {}

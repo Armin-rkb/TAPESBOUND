@@ -135,7 +135,9 @@ public class TrainChapterDirector : MonoBehaviour
         mbk.gameObject.SetActive(false);
         Fader.SetBlack(true);
 
-        if (Application.platform == RuntimePlatform.WebGLPlayer)
+        // Started from the act select: straight into the opening.
+        bool fromActSelect = ActSelect.ConsumeJustStarted(gameObject.scene.name);
+        if (Application.platform == RuntimePlatform.WebGLPlayer && !fromActSelect)
         {
             tapToStart.SetActive(true);
             yield return new WaitUntil(() => Input.GetMouseButtonDown(0) || Input.touchCount > 0 || Input.anyKeyDown);
@@ -143,11 +145,14 @@ public class TrainChapterDirector : MonoBehaviour
             GameAudio.Play(GameSound.Confirm);
         }
 
-        // Continue / New game, only when there is a save.
-        yield return ContinuePrompt.Ask();
-        if (ContinuePrompt.IsLoadingSave)
+        // Continue / New game / Acts.
+        if (!fromActSelect)
         {
-            yield break;
+            yield return ContinuePrompt.Ask();
+            if (ContinuePrompt.IsLoadingSave)
+            {
+                yield break;
+            }
         }
 
         trainTracks.volume = 0f;

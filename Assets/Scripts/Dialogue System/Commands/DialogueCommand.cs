@@ -17,7 +17,8 @@ public enum DialogueCommandType
     PlayDialogue = 10,
     PlaySound = 11,
     JoinParty = 12,
-    LeaveParty = 13
+    LeaveParty = 13,
+    SetOutfit = 14
 }
 
 /// <summary>
@@ -33,6 +34,7 @@ public class DialogueCommand
     public DialogueBase dialogue = null;
     public AudioClip sound = null;
     public CharacterProfile character = null;
+    public PlayerOutfit outfit = PlayerOutfit.Default;
     [Tooltip("SetFlag/ClearFlag: the flag name. AdvanceQuest: the objective key (empty = current objective).")]
     public string key = "";
     public int amount = 1;
@@ -109,6 +111,9 @@ public class DialogueCommand
                 break;
             case DialogueCommandType.LeaveParty:
                 PartyManager.Leave(character, !silent);
+                break;
+            case DialogueCommandType.SetOutfit:
+                PlayerController.SetOutfit(outfit);
                 break;
         }
     }

@@ -46,6 +46,9 @@ public class DialogueCommandDrawer : TypedPropertyDrawer
                 yield return new Field("character", "Character");
                 yield return new Field("silent", "Silent");
                 break;
+            case DialogueCommandType.SetOutfit:
+                yield return new Field("outfit", "Outfit");
+                break;
         }
     }
 }

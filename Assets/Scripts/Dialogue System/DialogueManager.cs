@@ -88,6 +88,7 @@ public class DialogueManager : MonoBehaviour
     private static readonly SystemMessages defaultMessages = new SystemMessages();
 
     public bool IsOpen => isOpen;
+    public bool IsShowingOptions => isShowingOptions;
     public static SystemMessages Messages => instance != null && instance.systemMessages != null ? instance.systemMessages : defaultMessages;
 
     // Static Events

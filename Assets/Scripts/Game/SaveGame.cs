@@ -189,6 +189,7 @@ public static class SaveGame
         QuestManager.ResetAll();
         PartyManager.ResetAll();
         PlayerInventory.ResetAll();
+        PlayerController.ResetOutfit();
 
         if (a_loadFirstScene)
         {
@@ -302,7 +303,7 @@ public static class SaveGame
             {
                 RoomDoor.MovePlayer(a_player, data.position);
             }
-            a_player.currentOutfit = data.outfit;
+            PlayerController.SetOutfit(data.outfit);
         }
 
         RequestAutosave();
@@ -400,7 +401,8 @@ public class SaveGameRunner : MonoBehaviour
     {
         PlayerController player = FindAnyObjectByType<PlayerController>();
         Debug.Log("Player in " + SceneManager.GetActiveScene().name + " at " + (player != null ? player.transform.position.ToString("0.00") : "-")
-                  + ", state " + (player != null ? player.currentPlayerState.ToString() : "-"));
+                  + ", state " + (player != null ? player.currentPlayerState.ToString() : "-")
+                  + ", flags " + string.Join(",", GameFlags.All));
     }
 
     // Phones can close a backgrounded browser tab at any time.

@@ -27,6 +27,43 @@ public class ScreenFader : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Once the text box has closed: fade to black, set a_flag while the screen is black (so whatever it
+    /// shows or hides changes unseen) and fade back. The player waits meanwhile.
+    /// Without a ScreenFader in the scene the flag is set right away.
+    /// </summary>
+    public static void FadeOutAndIn(string a_flag, float a_fadeTime = 0.6f, float a_hold = 1f)
+    {
+        if (instance == null)
+        {
+            GameFlags.Set(a_flag);
+            return;
+        }
+
+        instance.StartCoroutine(instance.FadeOutAndInRoutine(a_flag, a_fadeTime, a_hold));
+    }
+
+    private IEnumerator FadeOutAndInRoutine(string a_flag, float a_fadeTime, float a_hold)
+    {
+        yield return new WaitWhile(() => DialogueManager.instance != null && DialogueManager.instance.IsOpen);
+
+        PlayerController player = FindAnyObjectByType<PlayerController>();
+        if (player != null)
+        {
+            player.EnterCutscene(null);
+        }
+
+        yield return FadeToBlack(a_fadeTime);
+        GameFlags.Set(a_flag);
+        yield return new WaitForSeconds(a_hold);
+        yield return FadeFromBlack(a_fadeTime);
+
+        if (player != null)
+        {
+            player.ExitCutscene(null);
+        }
+    }
+
     public void SetBlack(bool a_isBlack)
     {
         SetAlpha(blackScreen, a_isBlack ? 1f : 0f);

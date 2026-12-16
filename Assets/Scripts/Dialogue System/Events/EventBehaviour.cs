@@ -53,6 +53,27 @@ public class EventBehaviour : ScriptableObject
         GameFlags.Clear(a_flag);
     }
 
+    /// <summary>
+    /// After the conversation: fade to black, set the flag and fade back in.
+    /// </summary>
+    public void FadeOutAndIn(string a_flagWhileBlack)
+    {
+        ScreenFader.FadeOutAndIn(a_flagWhileBlack);
+    }
+
+    /// <summary>
+    /// The menu's Acts entry: close the menu and ask which act to go to.
+    /// </summary>
+    public void ChooseAct()
+    {
+        PlayerController player = Object.FindAnyObjectByType<PlayerController>();
+        if (player != null)
+        {
+            player.CloseMenuIfOpen();
+        }
+        ActSelect.Ask();
+    }
+
     public void GiveMoney(int a_amount)
     {
         DialogueCommand.GiveMoney(a_amount, false);
