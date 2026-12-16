@@ -21,10 +21,10 @@ public class QuestUI : MonoBehaviour
 
     [Header("Layout (canvas units)")]
     [SerializeField] private int sortingOrder = 10;
-    [SerializeField] private float trackerWidth = 112;
+    [SerializeField] private float trackerWidth = 144;
     [SerializeField] private Vector2 logSize = new Vector2(244, 200);
-    [SerializeField] private float listWidth = 88;
-    [SerializeField] private int listMaxCharacters = 15;
+    [SerializeField] private float listWidth = 96;
+    [SerializeField] private int listMaxCharacters = 14;
     [SerializeField] private Vector2 padding = new Vector2(8, 6);
 
     [Header("Text")]
@@ -56,6 +56,8 @@ public class QuestUI : MonoBehaviour
     private string notice = "";
     private float noticeTimer = 0f;
     private bool isDialogueOpen = false;
+    private bool isMenuOpen = false;
+    private PlayerController player = null;
 
     public bool IsLogOpen => logRoot != null && logRoot.activeSelf;
 
@@ -120,6 +122,18 @@ public class QuestUI : MonoBehaviour
 
     private void Update()
     {
+        // The menu opens in the same corner as the tracker, the tracker makes way.
+        if (player == null)
+        {
+            player = FindAnyObjectByType<PlayerController>();
+        }
+        bool menuOpen = player != null && player.currentPlayerState == PlayerState.menu;
+        if (menuOpen != isMenuOpen)
+        {
+            isMenuOpen = menuOpen;
+            RefreshTracker();
+        }
+
         // Notices count down only while you can see them.
         if (noticeTimer > 0f && !isDialogueOpen && !IsLogOpen)
         {
@@ -284,7 +298,7 @@ public class QuestUI : MonoBehaviour
 
         QuestProgress progress = QuestManager.GetProgress(trackedQuest);
         bool hasContent = progress != null && (progress.State != QuestState.Completed || noticeTimer > 0f);
-        bool isVisible = showTracker && hasContent && !isDialogueOpen && !IsLogOpen;
+        bool isVisible = showTracker && hasContent && !isDialogueOpen && !IsLogOpen && !isMenuOpen;
         trackerWindow.gameObject.SetActive(isVisible);
         if (!isVisible)
         {
@@ -481,7 +495,7 @@ public class QuestUI : MonoBehaviour
         }
         if (fontSize <= 0)
         {
-            fontSize = 8;
+            fontSize = 16;
         }
     }
 

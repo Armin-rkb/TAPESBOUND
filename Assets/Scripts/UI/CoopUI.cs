@@ -263,7 +263,7 @@ public class CoopUI : MonoBehaviour
         }
         if (fontSize <= 0)
         {
-            fontSize = 8;
+            fontSize = 16;
         }
     }
 
