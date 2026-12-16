@@ -4,8 +4,10 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Earthbound style quest windows: a tracker in the corner and a quest log (opened with the quest log key).
-/// Builds its own UI and copies the font and window sprite of the dialogue box, so it matches by default.
+/// The quest HUD: a quiet line with the current step in a corner (in the black bar above the picture when
+/// there is one), and a quest log on a paper note (opened with the quest log key or the ! button).
+/// The line shows at full strength for a few seconds when a quest starts or moves on, then dims.
+/// Builds its own UI and copies the font of the dialogue box.
 /// </summary>
 public class QuestUI : MonoBehaviour
 {
@@ -19,9 +21,25 @@ public class QuestUI : MonoBehaviour
     [SerializeField] private Color highlightColor = new Color(1f, 0.85f, 0.35f);
     [SerializeField] private Color doneColor = new Color(0.55f, 0.55f, 0.55f);
 
+    [Header("Tracker look")]
+    [Tooltip("Behind the tracker line, for reading it on any background.")]
+    [SerializeField] private Color trackerStripColor = new Color(0f, 0f, 0f, 0.55f);
+    [SerializeField] private Color trackerOutlineColor = new Color(0f, 0f, 0f, 0.9f);
+    [Tooltip("How visible the tracker stays after its few seconds at full strength (0 hides it).")]
+    [Range(0f, 1f)] [SerializeField] private float trackerDimAlpha = 0.45f;
+
+    [Header("Quest log look (a paper note)")]
+    [SerializeField] private Color paperColor = new Color(0.89f, 0.85f, 0.74f);
+    [SerializeField] private Color paperEdgeColor = new Color(0.36f, 0.27f, 0.2f);
+    [SerializeField] private Color paperLineColor = new Color(0.8f, 0.75f, 0.63f);
+    [SerializeField] private Color inkColor = new Color(0.27f, 0.2f, 0.16f);
+    [SerializeField] private Color inkHighlightColor = new Color(0.6f, 0.16f, 0.12f);
+    [SerializeField] private Color inkDoneColor = new Color(0.55f, 0.5f, 0.42f);
+
     [Header("Layout (canvas units)")]
     [SerializeField] private int sortingOrder = 10;
-    [SerializeField] private float trackerWidth = 144;
+    [Tooltip("The tracker wraps to at most two lines of this width.")]
+    [SerializeField] private float trackerWidth = 200;
     [SerializeField] private Vector2 logSize = new Vector2(244, 200);
     [SerializeField] private float listWidth = 96;
     [SerializeField] private int listMaxCharacters = 14;
@@ -31,14 +49,14 @@ public class QuestUI : MonoBehaviour
     [SerializeField] private string logTitle = "QUESTS";
     [SerializeField] private string emptyLogText = "No quests yet.";
     [SerializeField] private string hintText = "Q: Close\nSpace: Track";
-    [SerializeField] private string newQuestNotice = "New quest!";
-    [SerializeField] private string updatedNotice = "Quest updated!";
+    [SerializeField] private string newQuestNotice = "New quest:";
+    [SerializeField] private string updatedNotice = "Next:";
     [SerializeField] private string completedNotice = "Quest complete!";
 
     [Header("Tracker")]
     [SerializeField] private bool showTracker = true;
-    [Tooltip("How long the tracker shows notices like \"Quest complete!\".")]
-    [SerializeField] private float noticeTime = 3f;
+    [Tooltip("How long the tracker stays at full strength after a quest starts or moves on.")]
+    [SerializeField] private float noticeTime = 4f;
 
     private CanvasScaler sceneScaler = null;
     private Canvas sceneCanvas = null;
@@ -46,6 +64,9 @@ public class QuestUI : MonoBehaviour
 
     private RectTransform trackerWindow = null;
     private Text trackerText = null;
+    private Canvas trackerCanvas = null;
+    private CanvasGroup trackerGroup = null;
+    private float trackerShownAt = -1f;
     private GameObject logRoot = null;
     private Text listText = null;
     private Text detailText = null;
@@ -56,7 +77,7 @@ public class QuestUI : MonoBehaviour
     private string notice = "";
     private float noticeTimer = 0f;
     private bool isDialogueOpen = false;
-    private bool isMenuOpen = false;
+    private bool isPlayerBusy = false;
     private PlayerController player = null;
 
     public bool IsLogOpen => logRoot != null && logRoot.activeSelf;
@@ -122,17 +143,18 @@ public class QuestUI : MonoBehaviour
 
     private void Update()
     {
-        // The menu opens in the same corner as the tracker, the tracker makes way.
+        // Out of the way during menus, the quest log, talking and cutscenes.
         if (player == null)
         {
             player = FindAnyObjectByType<PlayerController>();
         }
-        bool menuOpen = player != null && player.currentPlayerState == PlayerState.menu;
-        if (menuOpen != isMenuOpen)
+        bool busy = player != null && player.currentPlayerState != PlayerState.normal;
+        if (busy != isPlayerBusy)
         {
-            isMenuOpen = menuOpen;
+            isPlayerBusy = busy;
             RefreshTracker();
         }
+        UpdateTrackerAlpha();
 
         // Notices count down only while you can see them.
         if (noticeTimer > 0f && !isDialogueOpen && !IsLogOpen)
@@ -298,23 +320,115 @@ public class QuestUI : MonoBehaviour
 
         QuestProgress progress = QuestManager.GetProgress(trackedQuest);
         bool hasContent = progress != null && (progress.State != QuestState.Completed || noticeTimer > 0f);
-        bool isVisible = showTracker && hasContent && !isDialogueOpen && !IsLogOpen && !isMenuOpen;
+        bool isVisible = showTracker && hasContent && !isDialogueOpen && !IsLogOpen && !isPlayerBusy && (noticeTimer > 0f || trackerDimAlpha > 0f);
+        bool wasVisible = trackerWindow.gameObject.activeSelf;
         trackerWindow.gameObject.SetActive(isVisible);
         if (!isVisible)
         {
             return;
         }
-
-        StringBuilder builder = new StringBuilder();
-        if (noticeTimer > 0f && !string.IsNullOrEmpty(notice))
+        if (!wasVisible)
         {
-            builder.AppendLine(Colored(notice, highlightColor));
+            trackerShownAt = Time.unscaledTime;
         }
-        builder.Append(Colored(progress.Quest.Title, progress.State == QuestState.Completed ? doneColor : textColor));
-        AppendObjectives(builder, progress, true);
 
-        trackerText.text = builder.ToString();
-        trackerWindow.sizeDelta = new Vector2(trackerWidth, Mathf.Ceil(trackerText.preferredHeight) + padding.y * 2f);
+        trackerText.text = BuildTrackerLine(progress, noticeTimer > 0f ? notice : null, highlightColor, textColor);
+        float lineHeight = fontSize + 2f;
+        float height = Mathf.Min(Mathf.Ceil(trackerText.preferredHeight), lineHeight * 2f);
+        trackerText.rectTransform.sizeDelta = new Vector2(trackerWidth, height);
+        trackerWindow.sizeDelta = new Vector2(Mathf.Min(trackerWidth, Mathf.Ceil(trackerText.preferredWidth)) + 6f, height + 2f);
+    }
+
+    /// <summary>
+    /// The tracker's line: the notice when there is one ("New quest:"), then the step to do now.
+    /// </summary>
+    public static string BuildTrackerLine(QuestProgress a_progress, string a_notice, Color a_noticeColor, Color a_textColor)
+    {
+        if (a_progress == null)
+        {
+            return "";
+        }
+
+        string step = CurrentStep(a_progress);
+        StringBuilder builder = new StringBuilder();
+        if (!string.IsNullOrEmpty(a_notice))
+        {
+            builder.Append(Colored(a_notice, a_noticeColor)).Append(' ');
+            if (a_progress.State == QuestState.Completed || a_notice.EndsWith(":") && step == null)
+            {
+                step = a_progress.Quest.Title;
+            }
+        }
+        builder.Append(Colored(step ?? a_progress.Quest.Title, a_textColor));
+        return builder.ToString();
+    }
+
+    /// <summary>
+    /// The step to do now: the first open objective that shows, or turning the quest in. Null when none.
+    /// </summary>
+    public static string CurrentStep(QuestProgress a_progress)
+    {
+        Quest quest = a_progress.Quest;
+        if (a_progress.State == QuestState.ReadyToTurnIn)
+        {
+            return string.IsNullOrEmpty(quest.TurnInText) ? "Report back" : quest.TurnInText;
+        }
+        if (a_progress.State != QuestState.Active)
+        {
+            return null;
+        }
+
+        for (int i = 0; i < quest.Objectives.Count; i++)
+        {
+            if (a_progress.IsObjectiveVisible(i) && !a_progress.IsObjectiveComplete(i))
+            {
+                QuestObjective objective = quest.Objectives[i];
+                string line = objective.GetDescription();
+                if (objective.RequiredAmount > 1)
+                {
+                    line += " " + a_progress.GetProgress(i) + "/" + objective.RequiredAmount;
+                }
+                return line;
+            }
+        }
+        return null;
+    }
+
+    // Fades in (in steps, like the rest of the game) and dims once the notice is over.
+    private void UpdateTrackerAlpha()
+    {
+        if (trackerGroup == null || !trackerWindow.gameObject.activeSelf)
+        {
+            return;
+        }
+
+        float target = noticeTimer > 0f ? 1f : trackerDimAlpha;
+        float shown = Time.unscaledTime - trackerShownAt;
+        float fadeIn = Mathf.Clamp01(Mathf.Floor(shown / 0.06f) / 3f);
+        trackerGroup.alpha = Mathf.Min(target, fadeIn);
+    }
+
+    // The tracker sits in the black bar above the picture when there is room, otherwise in the top left
+    // of the picture. It is scaled like the picture, so its pixels match the game's.
+    private void LateUpdate()
+    {
+        if (trackerCanvas == null || !trackerWindow.gameObject.activeSelf)
+        {
+            return;
+        }
+
+        Camera view = sceneCanvas != null && sceneCanvas.worldCamera != null ? sceneCanvas.worldCamera : Camera.main;
+        Rect picture = view != null ? view.pixelRect : new Rect(0f, 0f, Screen.width, Screen.height);
+        float scale = Mathf.Max(1f, Mathf.Floor(picture.height / 224f));
+        trackerCanvas.scaleFactor = scale;
+
+        Vector2 size = trackerWindow.sizeDelta * scale;
+        float margin = 4f * scale;
+        bool roomAbove = Screen.height - picture.yMax >= size.y + margin * 2f;
+        Vector2 topLeft = roomAbove
+            ? new Vector2(picture.x + margin, picture.yMax + margin + size.y)
+            : new Vector2(picture.x + margin, picture.yMax - margin);
+        trackerWindow.anchoredPosition = new Vector2(Mathf.Round(topLeft.x / scale), Mathf.Round(topLeft.y / scale));
     }
 
     private void RefreshLog()
@@ -323,7 +437,7 @@ public class QuestUI : MonoBehaviour
         list.AppendLine(logTitle);
         if (logEntries.Count == 0)
         {
-            list.AppendLine().Append(Colored(emptyLogText, doneColor));
+            list.AppendLine().Append(Colored(emptyLogText, inkDoneColor));
         }
 
         for (int i = 0; i < logEntries.Count; i++)
@@ -332,10 +446,10 @@ public class QuestUI : MonoBehaviour
             string title = Truncate(entry.Quest.Title, listMaxCharacters);
             string line = (i == selectedIndex ? "> " : "  ") + title;
 
-            Color color = i == selectedIndex ? highlightColor : textColor;
+            Color color = i == selectedIndex ? inkHighlightColor : inkColor;
             if (entry.State == QuestState.Completed && i != selectedIndex)
             {
-                color = doneColor;
+                color = inkDoneColor;
             }
             list.AppendLine().Append(Colored(line, color));
         }
@@ -349,10 +463,10 @@ public class QuestUI : MonoBehaviour
         Quest quest = a_progress.Quest;
         StringBuilder builder = new StringBuilder();
 
-        builder.Append(Colored(quest.Title, highlightColor));
+        builder.Append(Colored(quest.Title, inkHighlightColor));
         if (quest == trackedQuest && a_progress.State != QuestState.Completed)
         {
-            builder.Append(Colored(" *", highlightColor));
+            builder.Append(Colored(" *", inkHighlightColor));
         }
         builder.AppendLine();
 
@@ -364,7 +478,7 @@ public class QuestUI : MonoBehaviour
         builder.AppendLine();
         if (a_progress.State == QuestState.Completed)
         {
-            builder.AppendLine(Colored(completedNotice, doneColor));
+            builder.AppendLine(Colored(completedNotice, inkDoneColor));
         }
         AppendObjectives(builder, a_progress, false);
 
@@ -382,7 +496,7 @@ public class QuestUI : MonoBehaviour
         if (a_progress.State == QuestState.ReadyToTurnIn)
         {
             string turnIn = string.IsNullOrEmpty(quest.TurnInText) ? "Report back" : quest.TurnInText;
-            a_builder.AppendLine().Append(Colored("- " + turnIn, highlightColor));
+            a_builder.AppendLine().Append(Colored("- " + turnIn, inkHighlightColor));
         }
 
         if (a_onlyOpen && a_progress.State != QuestState.Active)
@@ -409,7 +523,7 @@ public class QuestUI : MonoBehaviour
             {
                 line += " " + a_progress.GetProgress(i) + "/" + objective.RequiredAmount;
             }
-            a_builder.AppendLine().Append(Colored(line, isDone ? doneColor : textColor));
+            a_builder.AppendLine().Append(Colored(line, isDone ? inkDoneColor : inkColor));
 
             // The tracker only shows the current step of an in order quest.
             if (a_onlyOpen && quest.ObjectivesInOrder)
@@ -531,9 +645,36 @@ public class QuestUI : MonoBehaviour
             scaler.matchWidthOrHeight = sceneScaler.matchWidthOrHeight;
         }
 
-        // Tracker, top left.
-        trackerWindow = CreateWindow("Quest Tracker", canvasObject.transform, new Vector2(0f, 1f), new Vector2(6f, -6f), new Vector2(trackerWidth, 32f));
+        // Tracker: a line on a soft strip, on its own canvas so it can sit in the black bar.
+        GameObject trackerCanvasObject = new GameObject("Quest Tracker Canvas", typeof(RectTransform));
+        trackerCanvasObject.transform.SetParent(transform, false);
+        trackerCanvas = trackerCanvasObject.AddComponent<Canvas>();
+        trackerCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        trackerCanvas.sortingOrder = sortingOrder;
+        trackerCanvas.pixelPerfect = true;
+        CanvasScaler trackerScaler = trackerCanvasObject.AddComponent<CanvasScaler>();
+        trackerScaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+        trackerScaler.referencePixelsPerUnit = scaler.referencePixelsPerUnit;
+
+        trackerWindow = new GameObject("Quest Tracker", typeof(RectTransform), typeof(Image), typeof(CanvasGroup)).GetComponent<RectTransform>();
+        trackerWindow.SetParent(trackerCanvasObject.transform, false);
+        trackerWindow.anchorMin = trackerWindow.anchorMax = Vector2.zero;
+        trackerWindow.pivot = new Vector2(0f, 1f);
+        Image strip = trackerWindow.GetComponent<Image>();
+        strip.color = trackerStripColor;
+        strip.raycastTarget = false;
+        trackerGroup = trackerWindow.GetComponent<CanvasGroup>();
+        trackerGroup.blocksRaycasts = false;
+        trackerGroup.interactable = false;
+
         trackerText = CreateText(trackerWindow, TextAnchor.UpperLeft);
+        RectTransform trackerTextRect = trackerText.rectTransform;
+        trackerTextRect.anchorMin = trackerTextRect.anchorMax = trackerTextRect.pivot = new Vector2(0f, 1f);
+        trackerTextRect.anchoredPosition = new Vector2(3f, -1f);
+        trackerText.verticalOverflow = VerticalWrapMode.Truncate;
+        Outline outline = trackerText.gameObject.AddComponent<Outline>();
+        outline.effectColor = trackerOutlineColor;
+        outline.effectDistance = new Vector2(1f, -1f);
 
         // Quest log, centered: list on the left, details on the right.
         RectTransform logRect = new GameObject("Quest Log", typeof(RectTransform)).GetComponent<RectTransform>();
@@ -541,16 +682,51 @@ public class QuestUI : MonoBehaviour
         logRect.sizeDelta = logSize;
         logRoot = logRect.gameObject;
 
-        RectTransform listWindow = CreateWindow("Quest List", logRect, new Vector2(0f, 1f), Vector2.zero, new Vector2(listWidth, logSize.y));
+        RectTransform listWindow = CreatePaper("Quest List", logRect, new Vector2(0f, 1f), new Vector2(listWidth, logSize.y));
         listText = CreateText(listWindow, TextAnchor.UpperLeft);
+        listText.color = inkColor;
         Text hint = CreateText(listWindow, TextAnchor.LowerLeft);
-        hint.text = Colored(hintText, doneColor);
+        hint.text = Colored(hintText, inkDoneColor);
 
         float detailWidth = logSize.x - listWidth - 4f;
-        RectTransform detailWindow = CreateWindow("Quest Details", logRect, new Vector2(1f, 1f), Vector2.zero, new Vector2(detailWidth, logSize.y));
+        RectTransform detailWindow = CreatePaper("Quest Details", logRect, new Vector2(1f, 1f), new Vector2(detailWidth, logSize.y));
         detailText = CreateText(detailWindow, TextAnchor.UpperLeft);
+        detailText.color = inkColor;
 
         logRoot.SetActive(false);
+    }
+
+    // A sheet of note paper: flat, ruled every line, with a dark edge. Nothing like the text box.
+    private RectTransform CreatePaper(string a_name, Transform a_parent, Vector2 a_corner, Vector2 a_size)
+    {
+        RectTransform paper = new GameObject(a_name, typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
+        paper.SetParent(a_parent, false);
+        paper.anchorMin = paper.anchorMax = paper.pivot = a_corner;
+        paper.anchoredPosition = Vector2.zero;
+        paper.sizeDelta = a_size;
+        Image image = paper.GetComponent<Image>();
+        image.color = paperColor;
+        image.raycastTarget = false;
+        Outline edge = paper.gameObject.AddComponent<Outline>();
+        edge.effectColor = paperEdgeColor;
+        edge.effectDistance = new Vector2(1f, -1f);
+
+        // Ruled lines under the text, one per line of text.
+        float lineHeight = fontSize + 2f;
+        for (float y = padding.y + lineHeight; y < a_size.y - padding.y; y += lineHeight)
+        {
+            RectTransform line = new GameObject("Line", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
+            line.SetParent(paper, false);
+            line.anchorMin = new Vector2(0f, 1f);
+            line.anchorMax = new Vector2(1f, 1f);
+            line.pivot = new Vector2(0.5f, 1f);
+            line.offsetMin = new Vector2(padding.x - 2f, -y - 1f);
+            line.offsetMax = new Vector2(-padding.x + 2f, -y);
+            Image lineImage = line.GetComponent<Image>();
+            lineImage.color = paperLineColor;
+            lineImage.raycastTarget = false;
+        }
+        return paper;
     }
 
     private RectTransform CreateWindow(string a_name, Transform a_parent, Vector2 a_corner, Vector2 a_position, Vector2 a_size)
