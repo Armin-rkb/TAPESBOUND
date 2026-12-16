@@ -27,6 +27,7 @@ Every line has a **Commands** list that runs when the line appears:
 | AdvanceQuest | Adds progress to an objective (by key, empty = current objective). |
 | SetFlag / ClearFlag | Story flags, like Earthbound's event flags. |
 | PlayDialogue / PlaySound | Plays another dialogue right after this line / a sound. |
+| SetOutfit | Changes MC's clothes (e.g. from the pajamas). They stay on in the next scenes and in the save. |
 
 Tick **Silent** to skip the message. Text can use `{player}` and `{money}`, and rich text like `<color=red>` types out correctly.
 Each option of a Dialogue Options has a Next Dialogue, Commands and a UnityEvent. An option without a Next Dialogue ends the conversation.
@@ -39,6 +40,7 @@ The messages ("You got the {item}!") and an optional text blip sound and `@` lin
 - **Flag**: a story flag is set
 - **HasItem / HasMoney**
 
+A Dialogue Options has up to four options, shown in two rows of two.
 Every condition has a **Not** toggle. Put the most specific situations at the top, e.g. Shoenice: *Completed → Ready to turn in → Active → Not started*.
 A DialogueTrigger also works without an NPC component (signs, presents, trash cans).
 
@@ -54,8 +56,9 @@ Start a quest with a StartQuest command, or add it to **Starting Quests** on the
 Progress is kept by the QuestManager (it survives loading another scene), never inside the quest asset.
 
 ### Quest log
-Press **Q** to open the quest log: up/down to select, **Space** to track a quest, **Q** or **Shift** to close.
-The tracker in the top left shows the current step of the tracked quest. The QuestManager creates this UI when the scene has none, copying the dialogue box's font and window. Add a `QuestUI` component yourself to change its style or text.
+Press **Q** (or **!**) to open the quest log, a paper note: up/down to select, **Space** / **A** to track a quest, **Q** or **Shift** to close.
+The tracker is one quiet line with the step to do now. It sits in the black bar above the picture when there is room (phones held upright), otherwise in the top left of the picture. When a quest starts or moves on it shows at full strength for a few seconds ("New quest: ..."), then dims; it hides during conversations, menus and cutscenes.
+The QuestManager creates this UI when the scene has none, copying the dialogue box's font. Add a `QuestUI` component yourself to change it: the tracker strip, outline and dim level, the paper and ink colours of the log, sizes and texts are all in its inspector.
 
 ### Events
 - **EventTriggerZone**: put it on a trigger collider. When the player walks in it plays a dialogue, runs commands and/or a UnityEvent. Use *Once Flag* to only trigger it once.
@@ -84,7 +87,7 @@ A party member is a **Character** (`Create > Character > New Character`): a name
 - Every scene with a player gets a PartyManager by itself. Add one to the Player yourself to change its settings.
 - **What a member looks like**: a `Follower` placed in the scene for that character is used (it stays hidden until they join, like *Peniswise Party* in City). Otherwise the PartyManager creates one, from **Member Prefab** when set.
 - The **InParty** condition works everywhere conditions do. Put a **ConditionalActive** component on an NPC with *InParty (Not)* to make them disappear once they joined. It also works for other things, like showing someone after a quest.
-- City has Peniswise as a starting member to try it out. Remove them from the Player's PartyManager to undo that.
+- The demo starts without party members. Add a character to the Player's PartyManager (Starting Members) to try the party out.
 
 ### Playing together
 Player 1 plays the leader with the keyboard and the first controller they use. Anyone else presses **Start** on their own controller to take over the next free party member (P2 to P4), and **Select** to give it back; it then walks back into line. Unplugging a controller also leaves.
@@ -104,11 +107,14 @@ Player 1 plays the leader with the keyboard and the first controller they use. A
 
 ## The demo, scene by scene
 
-The build list is the order of the demo: **Underwhere Train** (prologue) → **MC Bedroom** → **MC Livingroom** → **City**. The other scenes stay in the project for testing but are not in the build.
+The build list is the order of the demo: **Underwhere Train** (prologue) → **MC Bedroom** → **MC Livingroom** → **MC Dad Room** → **MC Bathroom** → **City**. The other scenes stay in the project for testing but are not in the build.
 
 - A door to another scene is a `LevelLoader` on a trigger collider: set **Scene Name** and **Arrival**. Only the player sets it off.
 - Put a `SceneArrival` where the player should come out and give it the same **Id** as the door's Arrival. Without one the player stays where the scene put them.
-- Bedroom: the door on the left goes down to the living room. Living room: the door on the left goes back up, the open door on the right goes out to the City. In the City the door the player starts next to leads back into the house.
+- Bedroom: the door on the left goes down to the living room, the chest of drawers is MC's closet (change out of the pajamas). Living room: the door on the left goes back up, the two doors in the back wall go to Dad's room and the bathroom, the open door on the right goes out to the City. The way out of Dad's room and the bathroom is the rug at the bottom. In the City the door the player starts next to leads back into the house.
+- Act 1, the house: the screen shakes now and then (`ShakeNowAndThen`) until MC meets the kid outside (`kid_intro_done`). The front door only opens once MC is dressed (`changed_clothes`) and used the toilet (`used_toilet`); before that it says why (EventTriggerZones on the door, the door itself has a ConditionalActive). Using the toilet fades out and in and puts the kid at the bathroom window. Outside, the first time, the kid's scene plays (timeline *MBK Outside* in City, started by the trigger at the door) and starts the quest *Missing Underwear*.
+- The new art is in `Assets/Sprites/Act1`, drawn by `Tools/Act1Art/make_act1_art.py` in the style of the living room. Replace any file by hand-made art with the same name and size.
+- Every door uses the same pixel transition (`ScreenTransition`): the picture breaks up into bigger and bigger pixels while it darkens in steps, and comes back the same way in the next area. Its style (mosaic or only darkening), times and steps are on `Assets/Resources/Screen Transition.prefab`. The train chapter's cutscene fades stay as they are.
 - A timeline that plays when its scene loads (the bedroom wake-up, Dad's "Morning son!") is an intro: it only plays the first time. Coming back through a door, or continuing a saved game, skips it, so the player comes out at the door. The flag `intro_seen:<scene name>` remembers it.
 - Doors don't work while a cutscene moves the player around.
 - Flags, quests, the party, money and items carry over to the next scene. Every scene has its own `PlayerInventory`, the first one of a game starts with what is set in its inspector, later ones take over what the player carries.
@@ -118,8 +124,13 @@ The build list is the order of the demo: **Underwhere Train** (prologue) → **M
 Every scene with a player gets the **Touch Controls** prefab (`Assets/Resources/Touch Controls.prefab`) by itself, unless the scene has its own. They show on phones and tablets, and on a computer as soon as the screen is touched. Tick **Always Show** on the prefab to try them in the Editor.
 
 - They sit in the black bars around the picture and are sized for the phone, held upright or sideways. Once the screen is touched they stay, also in the next scenes.
-- The d-pad and buttons are a virtual gamepad: **A** talks and reads on, **☰** opens and closes the menu (B), **!** opens and closes the quest log (Y). In the quest log the d-pad picks a quest and A tracks it. Options in the text box can be tapped.
+- The d-pad and buttons are a virtual gamepad: **A** talks and reads on, **☰** opens and closes the menu (B), **!** opens and closes the quest log (Y). In the quest log the d-pad picks a quest and A tracks it. In the menu and in the text box's options the d-pad moves the cursor and A picks; options and menu entries can also be tapped.
 - The menu and quest buttons hide in scenes without a menu or quest log.
+
+## Acts
+
+**Acts** in the menu (and on the first screen, next to Continue / New game) asks which act to go to, then "Go to ...? Yes / No". Yes starts that act from its beginning, with the game as it is at that point, and saves from there.
+The acts are listed in `Assets/Resources/Acts.asset`: per act a short button name, the title for the question, the scene and arrival point it starts at, and the flags, items, money, party members and outfit it starts with. Add Act 2 to 4 as one more entry each (the text box has room for four).
 
 ## Saving
 
@@ -141,7 +152,9 @@ Unity.exe -batchmode -quit -projectPath . -buildTarget WebGL -executeMethod WebB
 ```
 
 - The files are gzipped and unpack themselves in the browser (decompression fallback), because GitHub Pages can't send the headers for compressed Unity files.
-- The **Phone** template (`Assets/WebGLTemplates/Phone`) fills the whole screen and stops the page from scrolling or zooming.
+- The **Phone** template (`Assets/WebGLTemplates/Phone`) fills the whole screen and stops the page from scrolling or zooming. Held upright, the picture is as wide as the screen (whole-number scaling first, then a last sharp stretch, see `PortraitFill`).
+- The template also has the page's icons (favicon, home screen icons, `manifest.webmanifest`) and the picture for shared links, made from the logo by `Tools/WebIcons/make_icons.py`. The build copies them next to `index.html`.
+- The camera is put on the pixel grid while it renders (`PixelSnapCamera`), so the world and the UI stay sharp and still while walking.
 - Browsers only play sound after the first tap, the train chapter waits for one (*Tap to start*).
 - To try it, serve the folder with any web server, e.g. `npx http-server Builds/WebGL`. Opening `index.html` from disk doesn't work.
 - To test a scene in the browser, type in the console: `unityInstance.SendMessage("Save Game", "JumpToScene", "MC Livingroom|FromBedroom")`. `unityInstance.SendMessage("Save Game", "LogPlayer")` prints where the player stands.

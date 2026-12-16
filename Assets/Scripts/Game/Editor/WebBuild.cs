@@ -57,6 +57,7 @@ public static class WebBuild
         {
             // GitHub Pages: serve every file as it is, also ones starting with an underscore.
             File.WriteAllText(Path.Combine(OutputFolder, ".nojekyll"), "");
+            WriteBuildLabel();
             Debug.Log("WebGL build done: " + OutputFolder + " (" + (summary.totalSize / (1024f * 1024f)).ToString("0.0") + " MB, " + summary.totalTime + ")");
         }
         else
@@ -64,6 +65,52 @@ public static class WebBuild
             Debug.LogError("WebGL build failed: " + summary.result + ", " + summary.totalErrors + " errors.");
         }
         return report;
+    }
+
+    /// <summary>
+    /// The version shown small on the page: the commit and date the build was made from.
+    /// </summary>
+    public static string BuildLabel(string a_commit, bool a_hasChanges, DateTime a_date)
+    {
+        string commit = string.IsNullOrEmpty(a_commit) ? "dev" : a_commit + (a_hasChanges ? "+" : "");
+        return commit + " " + a_date.ToString("yyyy-MM-dd");
+    }
+
+    private static void WriteBuildLabel()
+    {
+        string page = Path.Combine(OutputFolder, "index.html");
+        if (!File.Exists(page))
+        {
+            return;
+        }
+
+        string commit = Git("rev-parse --short HEAD");
+        bool hasChanges = !string.IsNullOrEmpty(Git("status --porcelain --untracked-files=no"));
+        File.WriteAllText(page, File.ReadAllText(page).Replace("%BUILD_LABEL%", BuildLabel(commit, hasChanges, DateTime.Now)));
+    }
+
+    private static string Git(string a_arguments)
+    {
+        try
+        {
+            System.Diagnostics.ProcessStartInfo start = new System.Diagnostics.ProcessStartInfo("git", a_arguments)
+            {
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WorkingDirectory = Directory.GetCurrentDirectory()
+            };
+            using (System.Diagnostics.Process process = System.Diagnostics.Process.Start(start))
+            {
+                string output = process.StandardOutput.ReadToEnd().Trim();
+                process.WaitForExit();
+                return output;
+            }
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     // Empty the folder but keep it, a local web server may be serving from it.
@@ -94,7 +141,8 @@ public static class WebBuild
     {
         PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
         PlayerSettings.WebGL.decompressionFallback = true;
-        PlayerSettings.WebGL.nameFilesAsHashes = false;
+        // New file names for every build, so browsers never mix a cached old build with a new page.
+        PlayerSettings.WebGL.nameFilesAsHashes = true;
         PlayerSettings.WebGL.dataCaching = true;
         PlayerSettings.WebGL.template = Template;
         PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
