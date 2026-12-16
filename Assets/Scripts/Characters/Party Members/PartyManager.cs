@@ -76,6 +76,36 @@ public class PartyManager : MonoBehaviour
         joinedBefore.Clear();
     }
 
+    /// <summary>
+    /// Everybody who ever joined, also the ones who left again. Starting members don't join twice.
+    /// </summary>
+    public static IEnumerable<CharacterProfile> JoinedBefore => joinedBefore;
+
+    /// <summary>
+    /// Replace the party, e.g. when loading a saved game. Call it before the scene loads: the
+    /// PartyManager of the next scene puts the members behind the player.
+    /// </summary>
+    public static void Restore(IEnumerable<CharacterProfile> a_members, IEnumerable<CharacterProfile> a_joinedBefore)
+    {
+        members.Clear();
+        joinedBefore.Clear();
+        foreach (CharacterProfile member in a_members)
+        {
+            if (member != null && !members.Contains(member) && members.Count < MaxMembers)
+            {
+                members.Add(member);
+                joinedBefore.Add(member);
+            }
+        }
+        foreach (CharacterProfile character in a_joinedBefore)
+        {
+            if (character != null)
+            {
+                joinedBefore.Add(character);
+            }
+        }
+    }
+
     public static bool IsInParty(CharacterProfile a_character)
     {
         return a_character != null && members.Contains(a_character);

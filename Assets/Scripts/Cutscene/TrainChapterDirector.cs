@@ -94,6 +94,17 @@ public class TrainChapterDirector : MonoBehaviour
     private ScreenFader Fader => ScreenFader.instance;
     private RoomCamera Cam => RoomCamera.instance;
 
+    // The prologue isn't saved, the first save is made when the next scene loads.
+    private void Awake()
+    {
+        SaveGame.AutosaveBlocked = true;
+    }
+
+    private void OnDestroy()
+    {
+        SaveGame.AutosaveBlocked = false;
+    }
+
     private void Start()
     {
         machinist.gameObject.SetActive(false);
@@ -130,6 +141,13 @@ public class TrainChapterDirector : MonoBehaviour
             yield return new WaitUntil(() => Input.GetMouseButtonDown(0) || Input.touchCount > 0 || Input.anyKeyDown);
             tapToStart.SetActive(false);
             GameAudio.Play(GameSound.Confirm);
+        }
+
+        // Continue / New game, only when there is a save.
+        yield return ContinuePrompt.Ask();
+        if (ContinuePrompt.IsLoadingSave)
+        {
+            yield break;
         }
 
         trainTracks.volume = 0f;

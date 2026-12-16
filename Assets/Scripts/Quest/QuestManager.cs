@@ -221,6 +221,36 @@ public class QuestManager : MonoBehaviour
     }
 
     /// <summary>
+    /// Put a quest back the way it was, e.g. when loading a saved game. No messages, sounds or rewards.
+    /// Call ResetAll first to start from an empty quest log.
+    /// </summary>
+    public static QuestProgress Restore(Quest a_quest, QuestState a_state, IList<int> a_objectiveProgress)
+    {
+        if (a_quest == null || a_state == QuestState.NotStarted)
+        {
+            return null;
+        }
+
+        ListenToGame();
+
+        QuestProgress progress = GetProgress(a_quest);
+        if (progress == null)
+        {
+            progress = new QuestProgress(a_quest);
+            questLookup.Add(a_quest, progress);
+            questLog.Add(progress);
+        }
+
+        progress.State = a_state;
+        for (int i = 0; i < a_quest.Objectives.Count; i++)
+        {
+            int value = a_objectiveProgress != null && i < a_objectiveProgress.Count ? a_objectiveProgress[i] : 0;
+            progress.SetProgress(i, value);
+        }
+        return progress;
+    }
+
+    /// <summary>
     /// Add progress to TalkTo / Custom objectives whose target matches a_key.
     /// An empty key advances the current objective.
     /// </summary>
