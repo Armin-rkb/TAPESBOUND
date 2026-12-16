@@ -155,8 +155,16 @@ public class PlayerController : MonoBehaviour
         animator.ResetTrigger(outfitChangedAnimationParam);
     }
 
+    // Not every scene has a menu (the train chapter doesn't).
+    public bool HasMenu => playerOptionUI != null;
+
     private void OpenMenu()
     {
+        if (!HasMenu)
+        {
+            return;
+        }
+
         GameAudio.Play(GameSound.MenuOpen);
         playerOptionUI.SetActive(true);
         EventSystem.current.SetSelectedGameObject(playerOptionUI.transform.GetChild(0).GetChild(0).gameObject);
@@ -170,7 +178,10 @@ public class PlayerController : MonoBehaviour
     private void CloseMenu()
     {
         GameAudio.Play(GameSound.MenuClose);
-        playerOptionUI.SetActive(false);
+        if (HasMenu)
+        {
+            playerOptionUI.SetActive(false);
+        }
 
         SwitchPlayerState(PlayerState.normal);
         UnlockMovement();
@@ -184,7 +195,7 @@ public class PlayerController : MonoBehaviour
             return;
         }
 
-        if (currentPlayerState == PlayerState.menu)
+        if (currentPlayerState == PlayerState.menu && HasMenu)
         {
             playerOptionUI.SetActive(false);
         }
