@@ -1,11 +1,14 @@
 ﻿using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Playables;
 using UnityEngine.SceneManagement;
 
 /// <summary>
 /// A door to another scene: walk into it and the next scene loads. The player comes out at the
 /// SceneArrival with the same id as Arrival in that scene.
-/// Flags, quests, the party, money and items all carry over.
+/// Flags, quests, the party, money and items all carry over. A scene's intro timeline only plays the
+/// first time, see PlayIntroOnce.
 /// </summary>
 public class LevelLoader : MonoBehaviour
 {
@@ -49,7 +52,8 @@ public class LevelLoader : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D a_collider)
     {
-        if (a_collider != null && a_collider.CompareTag(Tags.Player))
+        // Not while a cutscene moves the player around.
+        if (a_collider != null && a_collider.CompareTag(Tags.Player) && a_collider.TryGetComponent(out PlayerController player) && player.currentPlayerState != PlayerState.cutscene)
         {
             LoadToScene();
         }
@@ -105,6 +109,54 @@ public class LevelLoader : MonoBehaviour
         SceneManager.LoadScene(a_sceneName);
     }
 
+    /// <summary>
+    /// The flag that remembers a scene's intro cutscene was seen.
+    /// </summary>
+    public static string IntroSeenFlag(string a_sceneName)
+    {
+        return "intro_seen:" + a_sceneName;
+    }
+
+    /// <summary>
+    /// A timeline that plays when its scene loads (like Dad's "Morning son!") is an intro: it only plays
+    /// the first time. Coming back it skips to its end, so walking back in through a door or continuing a
+    /// saved game doesn't play it again. Returns true when the intro plays now.
+    /// </summary>
+    private static bool PlayIntroOnce(Scene a_scene)
+    {
+        List<PlayableDirector> intros = new List<PlayableDirector>();
+        foreach (GameObject root in a_scene.GetRootGameObjects())
+        {
+            foreach (PlayableDirector director in root.GetComponentsInChildren<PlayableDirector>())
+            {
+                if (director.playOnAwake && director.playableAsset != null)
+                {
+                    intros.Add(director);
+                }
+            }
+        }
+
+        if (intros.Count == 0)
+        {
+            return false;
+        }
+
+        string flag = IntroSeenFlag(a_scene.name);
+        if (!GameFlags.IsSet(flag))
+        {
+            GameFlags.Set(flag);
+            return true;
+        }
+
+        foreach (PlayableDirector director in intros)
+        {
+            director.time = director.duration;
+            director.Evaluate();
+            director.Stop();
+        }
+        return false;
+    }
+
     private static void HandleSceneLoaded(Scene a_scene, LoadSceneMode a_mode)
     {
         string arrivalId = pendingArrival;
@@ -116,8 +168,10 @@ public class LevelLoader : MonoBehaviour
             return;
         }
 
+        // The first time the intro cutscene places the player itself.
+        bool isIntroPlaying = PlayIntroOnce(a_scene);
         SceneArrival point = SceneArrival.Find(arrivalId);
-        if (point != null)
+        if (point != null && !isIntroPlaying)
         {
             RoomDoor.MovePlayer(player, point.transform.position);
         }

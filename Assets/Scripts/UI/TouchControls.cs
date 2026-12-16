@@ -31,6 +31,15 @@ public class TouchControls : MonoBehaviour
 
     private PlayerController player = null;
 
+    // Once the screen was touched the controls stay, also in the next scenes.
+    private static bool wasTouched = false;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetAll()
+    {
+        wasTouched = false;
+    }
+
     // Every scene with a player gets touch controls, unless it has its own.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void AddToEveryScene()
@@ -70,13 +79,14 @@ public class TouchControls : MonoBehaviour
 
     private void Awake()
     {
-        buttons.SetActive(alwaysShow || Application.isMobilePlatform);
+        buttons.SetActive(alwaysShow || wasTouched || Application.isMobilePlatform);
     }
 
     private void Update()
     {
         if (!buttons.activeSelf && Input.touchCount > 0)
         {
+            wasTouched = true;
             buttons.SetActive(true);
         }
 

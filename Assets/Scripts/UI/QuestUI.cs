@@ -41,6 +41,7 @@ public class QuestUI : MonoBehaviour
     [SerializeField] private float noticeTime = 3f;
 
     private CanvasScaler sceneScaler = null;
+    private Canvas sceneCanvas = null;
     private float windowPixelsPerUnit = 1f;
 
     private RectTransform trackerWindow = null;
@@ -470,6 +471,8 @@ public class QuestUI : MonoBehaviour
                 windowPixelsPerUnit = box.pixelsPerUnitMultiplier;
             }
             sceneScaler = dialogueManager.dialogueBox.GetComponentInParent<CanvasScaler>();
+            Canvas boxCanvas = dialogueManager.dialogueBox.GetComponentInParent<Canvas>(true);
+            sceneCanvas = boxCanvas != null ? boxCanvas.rootCanvas : null;
         }
 
         if (font == null)
@@ -491,6 +494,15 @@ public class QuestUI : MonoBehaviour
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = sortingOrder;
         canvas.pixelPerfect = true;
+
+        // On the picture like the text box, so it fits on phones held upright too.
+        if (sceneCanvas != null && sceneCanvas.renderMode == RenderMode.ScreenSpaceCamera && sceneCanvas.worldCamera != null)
+        {
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = sceneCanvas.worldCamera;
+            canvas.planeDistance = sceneCanvas.planeDistance;
+            canvas.sortingOrder = Mathf.Max(sortingOrder, sceneCanvas.sortingOrder + 1);
+        }
 
         CanvasScaler scaler = canvasObject.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;

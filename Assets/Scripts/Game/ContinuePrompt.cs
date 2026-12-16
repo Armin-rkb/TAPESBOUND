@@ -12,6 +12,9 @@ public static class ContinuePrompt
     public const string ContinueOption = "Continue";
     public const string NewGameOption = "New game";
 
+    // Above the screen fader.
+    private const int OnTopOrder = 1000;
+
     /// <summary>
     /// True after Continue was picked: the saved scene is loading, the current one should stop.
     /// </summary>
@@ -29,12 +32,25 @@ public static class ContinuePrompt
             yield break;
         }
 
+        // The first screen is black, the text box goes on top of it while asking.
+        Canvas canvas = DialogueManager.instance.dialogueBox != null ? DialogueManager.instance.dialogueBox.GetComponentInParent<Canvas>(true) : null;
+        canvas = canvas != null ? canvas.rootCanvas : null;
+        int sortingOrder = canvas != null ? canvas.sortingOrder : 0;
+        if (canvas != null)
+        {
+            canvas.sortingOrder = OnTopOrder;
+        }
+
         bool? isContinuing = null;
         DialogueOptions prompt = Create(() => isContinuing = true, () => isContinuing = false);
         DialogueManager.instance.EnqueueDialogue(prompt);
 
         yield return new WaitUntil(() => isContinuing.HasValue && !DialogueManager.instance.IsOpen);
         Object.Destroy(prompt);
+        if (canvas != null)
+        {
+            canvas.sortingOrder = sortingOrder;
+        }
 
         if (isContinuing.Value && SaveGame.Continue())
         {
