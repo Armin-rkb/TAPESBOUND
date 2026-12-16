@@ -12,7 +12,7 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public class LevelLoader : MonoBehaviour
 {
-    [Tooltip("The cross fade, its \"Start\" trigger plays before the scene loads. Optional.")]
+    [Tooltip("Not used anymore: every door uses the ScreenTransition now.")]
     public Animator uiAnimator;
 
     [Tooltip("Name of the scene to load, as in the build list (e.g. \"MC Livingroom\").")]
@@ -21,7 +21,7 @@ public class LevelLoader : MonoBehaviour
     [SerializeField] private string arrival = "";
     [Tooltip("Only used when Scene Name is empty: the build index of the scene.")]
     public int level = 0;
-    [Tooltip("Seconds between walking in and the next scene, the cross fade plays meanwhile.")]
+    [Tooltip("Not used anymore: the ScreenTransition prefab in Resources sets the timing.")]
     [SerializeField] private float transitionTime = 1.5f;
 
     private bool isLoading = false;
@@ -76,28 +76,12 @@ public class LevelLoader : MonoBehaviour
         StartCoroutine(LoadLevel());
     }
 
+    // The pixel transition out, the next scene, and the transition back in there.
     private IEnumerator LoadLevel()
     {
-        if (uiAnimator != null)
-        {
-            uiAnimator.SetTrigger("Start");
-        }
-        else if (ScreenFader.instance != null)
-        {
-            StartCoroutine(ScreenFader.instance.FadeToBlack(transitionTime));
-        }
-
-        yield return new WaitForSeconds(transitionTime);
-
-        if (!string.IsNullOrEmpty(sceneName))
-        {
-            Load(sceneName, arrival);
-        }
-        else
-        {
-            pendingArrival = arrival;
-            SceneManager.LoadScene(level);
-        }
+        string scene = !string.IsNullOrEmpty(sceneName) ? sceneName : System.IO.Path.GetFileNameWithoutExtension(SceneUtility.GetScenePathByBuildIndex(level));
+        ScreenTransition.LoadScene(scene, arrival);
+        yield break;
     }
 
     /// <summary>
@@ -174,6 +158,13 @@ public class LevelLoader : MonoBehaviour
         if (point != null && !isIntroPlaying)
         {
             RoomDoor.MovePlayer(player, point.transform.position);
+        }
+
+        // The intro already started before the player listened for it: hold the player until it ends
+        // (its director's stopped event lets them go).
+        if (isIntroPlaying && player.currentPlayerState != PlayerState.cutscene)
+        {
+            player.EnterCutscene(null);
         }
         onArrived?.Invoke(player);
     }
