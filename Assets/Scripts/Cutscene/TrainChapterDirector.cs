@@ -88,6 +88,8 @@ public class TrainChapterDirector : MonoBehaviour
     [SerializeField] private Sprite endingLogo = null;
     [SerializeField] private float endingLogoScale = 0.72f;
     [SerializeField] private Sprite chapterCard = null;
+    [Tooltip("Loads after the chapter card, where the story goes on.")]
+    [SerializeField] private string nextScene = "MC Bedroom";
 
     private ScreenFader Fader => ScreenFader.instance;
     private RoomCamera Cam => RoomCamera.instance;
@@ -263,6 +265,13 @@ public class TrainChapterDirector : MonoBehaviour
         ambience.Play();
         StartCoroutine(FadeVolume(ambience, ambienceVolume, fadeTime * 3f));
         yield return Fader.ShowPicture(chapterCard, fadeTime * 2f, cardHold * 2f);
+
+        if (!string.IsNullOrEmpty(nextScene))
+        {
+            StartCoroutine(FadeVolume(ambience, 0f, fadeTime));
+            yield return new WaitForSeconds(fadeTime);
+            LevelLoader.Load(nextScene);
+        }
     }
 
     private void SlamDoor()
