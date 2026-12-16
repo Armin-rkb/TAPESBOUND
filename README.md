@@ -68,7 +68,8 @@ Open `Assets/Scenes/Underwhere Train.unity` and press Play. It's the whole of sc
 - **Train Chapter Director** runs the cutscenes. Pictures, sounds, dialogue and timing are all in its inspector. Set **Start At** to *Player Control* to skip the opening while testing.
 - Every room is an object under **Train**, with a **Floor** (the outline you can walk in), its doors and its people. Doors are `RoomDoor` components: walk in and you come out at the door's **Arrival** point.
 - The machinist's door is a `KnockingDoor`: add or remove **Knocks** to change how many it takes.
-- On phones the **Touch Controls** object shows a d-pad and an A button in the black bars around the picture. Tick **Always Show** on it to try them in the Editor.
+- On phones the **Touch Controls** show in the black bars around the picture, see *Phone controls* below.
+- After the chapter card the director loads **Next Scene** (*MC Bedroom*). The prologue isn't saved, the first save is made in the bedroom.
 - The dialogue font is drawn on a 16 pixel grid, keep its size at 16 (or 32) so the text stays sharp.
 - Dialogue is in `Assets/Dialogues/Underwhere`, art in `Assets/Sprites/Underwhere`.
 - The sound effects in `Assets/Audio/SFX/Underwhere` are generated placeholders, and the earbuds and first ambience both use *Earthbound type beat*. Swap them on the director.
@@ -88,15 +89,59 @@ A party member is a **Character** (`Create > Character > New Character`): a name
 ### Playing together
 Player 1 plays the leader with the keyboard and the first controller they use. Anyone else presses **Start** on their own controller to take over the next free party member (P2 to P4), and **Select** to give it back; it then walks back into line. Unplugging a controller also leaves.
 
-| | Keyboard | Gamepad | Other joysticks |
-| --- | --- | --- | --- |
-| Walk | Arrows / WASD | Left stick / D-pad | Stick / hat |
-| Talk, check, read on | Space | A | Button 1 or 2 |
-| Menu | Shift | B | Button 3 |
-| Quest log | Q | Y | Button 4 |
-| Join as a party member | | Start | Button 10 |
-| Leave | | Select / Back | Button 9 |
+| | Keyboard | Gamepad | Other joysticks | Touch |
+| --- | --- | --- | --- | --- |
+| Walk | Arrows / WASD | Left stick / D-pad | Stick / hat | D-pad |
+| Talk, check, read on | Space | A | Button 1 or 2 | A |
+| Menu | Shift | B | Button 3 | ☰ (top right) |
+| Quest log | Q | Y | Button 4 | ! (top right) |
+| Join as a party member | | Start | Button 10 | |
+| Leave | | Select / Back | Button 9 | |
 
 - Everybody stays on one screen: the camera frames all players and nobody can walk off the screen (**Screen Margin** on the PartyManager).
 - Co-op players can talk to NPCs, check things, read on in the text box and trigger EventTriggerZones. The menu and quest log belong to player 1. Everybody waits while player 1 is in a conversation, a menu or a cutscene.
 - "P1"/"P2" tags show above the characters and join messages show top right. The PartyManager creates this `CoopUI`; add one yourself to change the colors or text.
+
+## The demo, scene by scene
+
+The build list is the order of the demo: **Underwhere Train** (prologue) → **MC Bedroom** → **MC Livingroom** → **City**. The other scenes stay in the project for testing but are not in the build.
+
+- A door to another scene is a `LevelLoader` on a trigger collider: set **Scene Name** and **Arrival**. Only the player sets it off.
+- Put a `SceneArrival` where the player should come out and give it the same **Id** as the door's Arrival. Without one the player stays where the scene put them.
+- Bedroom: the door on the left goes down to the living room. Living room: the door on the left goes back up, the open door on the right goes out to the City. In the City the door the player starts next to leads back into the house.
+- A timeline that plays when its scene loads (the bedroom wake-up, Dad's "Morning son!") is an intro: it only plays the first time. Coming back through a door, or continuing a saved game, skips it, so the player comes out at the door. The flag `intro_seen:<scene name>` remembers it.
+- Doors don't work while a cutscene moves the player around.
+- Flags, quests, the party, money and items carry over to the next scene. Every scene has its own `PlayerInventory`, the first one of a game starts with what is set in its inspector, later ones take over what the player carries.
+
+## Phone controls
+
+Every scene with a player gets the **Touch Controls** prefab (`Assets/Resources/Touch Controls.prefab`) by itself, unless the scene has its own. They show on phones and tablets, and on a computer as soon as the screen is touched. Tick **Always Show** on the prefab to try them in the Editor.
+
+- They sit in the black bars around the picture and are sized for the phone, held upright or sideways. Once the screen is touched they stay, also in the next scenes.
+- The d-pad and buttons are a virtual gamepad: **A** talks and reads on, **☰** opens and closes the menu (B), **!** opens and closes the quest log (Y). In the quest log the d-pad picks a quest and A tracks it. Options in the text box can be tapped.
+- The menu and quest buttons hide in scenes without a menu or quest log.
+
+## Saving
+
+The game saves by itself to `PlayerPrefs` as JSON, which in a web build stays in the browser:
+
+- When a scene loads, and a second after flags, quests, the party or the inventory change.
+- A save has the scene, where the player stands, the outfit, flags, quests with their progress, the party, items and money.
+- The prologue isn't saved (the train director sets `SaveGame.AutosaveBlocked`).
+- When there is a save, the first screen asks **Continue / New game** in the text box.
+- Items, quests and characters are saved by key through `Assets/Resources/SaveCatalog.asset`. It fills itself when those assets change and before every build, or with *TAPESBOUND > Save > Refresh Save Catalog*. *TAPESBOUND > Save > Delete Saved Game* removes the save of the Editor.
+- In code: `SaveGame.HasSave`, `Save()`, `Continue()`, `NewGame()` and `Delete()`.
+
+## Web build
+
+*TAPESBOUND > Build > WebGL* builds to `Builds/WebGL`. From the command line:
+
+```
+Unity.exe -batchmode -quit -projectPath . -buildTarget WebGL -executeMethod WebBuild.BuildFromCommandLine -logFile build.log
+```
+
+- The files are gzipped and unpack themselves in the browser (decompression fallback), because GitHub Pages can't send the headers for compressed Unity files.
+- The **Phone** template (`Assets/WebGLTemplates/Phone`) fills the whole screen and stops the page from scrolling or zooming.
+- Browsers only play sound after the first tap, the train chapter waits for one (*Tap to start*).
+- To try it, serve the folder with any web server, e.g. `npx http-server Builds/WebGL`. Opening `index.html` from disk doesn't work.
+- To test a scene in the browser, type in the console: `unityInstance.SendMessage("Save Game", "JumpToScene", "MC Livingroom|FromBedroom")`. `unityInstance.SendMessage("Save Game", "LogPlayer")` prints where the player stands.

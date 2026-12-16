@@ -392,6 +392,17 @@ public class SaveGameRunner : MonoBehaviour
         LevelLoader.Load(parts[0], parts.Length > 1 ? parts[1] : null);
     }
 
+    /// <summary>
+    /// For testing a web build: logs the scene and where the player stands to the browser console.
+    /// unityInstance.SendMessage("Save Game", "LogPlayer")
+    /// </summary>
+    public void LogPlayer()
+    {
+        PlayerController player = FindAnyObjectByType<PlayerController>();
+        Debug.Log("Player in " + SceneManager.GetActiveScene().name + " at " + (player != null ? player.transform.position.ToString("0.00") : "-")
+                  + ", state " + (player != null ? player.currentPlayerState.ToString() : "-"));
+    }
+
     // Phones can close a backgrounded browser tab at any time.
     private void OnApplicationPause(bool a_isPaused)
     {
