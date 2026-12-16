@@ -30,6 +30,7 @@ public class TouchControls : MonoBehaviour
     [SerializeField] private float controlsSize = 152f;
 
     private PlayerController player = null;
+    private bool isCameraSetUp = false;
 
     // Once the screen was touched the controls stay, also in the next scenes.
     private static bool wasTouched = false;
@@ -106,6 +107,12 @@ public class TouchControls : MonoBehaviour
         if (view == null)
         {
             view = Camera.main;
+        }
+        if (!isCameraSetUp && view != null)
+        {
+            isCameraSetUp = true;
+            PortraitFill.EnsureOn(view);
+            PixelSnapCamera.EnsureOn(view);
         }
 
         if (buttons.activeSelf && view != null)
