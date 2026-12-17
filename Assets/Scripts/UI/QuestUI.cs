@@ -1,6 +1,7 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>
@@ -42,8 +43,9 @@ public class QuestUI : MonoBehaviour
     [SerializeField] private float trackerWidth = 200;
     [SerializeField] private Vector2 logSize = new Vector2(244, 200);
     [SerializeField] private float listWidth = 96;
-    [SerializeField] private int listMaxCharacters = 14;
     [SerializeField] private Vector2 padding = new Vector2(8, 6);
+    [Tooltip("Rows of the quest log papers (one line of text each).")]
+    [SerializeField] private int logRows = 12;
 
     [Header("Text")]
     [SerializeField] private string logTitle = "QUESTS";
@@ -68,8 +70,12 @@ public class QuestUI : MonoBehaviour
     private CanvasGroup trackerGroup = null;
     private float trackerShownAt = -1f;
     private GameObject logRoot = null;
-    private Text listText = null;
-    private Text detailText = null;
+    private RuledPaper listPaper = null;
+    private RuledPaper detailPaper = null;
+    private Camera logCamera = null;
+    private float dragStartY = 0f;
+    private int dragStartRow = 0;
+    private RuledPaper dragPaper = null;
 
     private readonly List<QuestProgress> logEntries = new List<QuestProgress>();
     private int selectedIndex = 0;
@@ -155,6 +161,10 @@ public class QuestUI : MonoBehaviour
             RefreshTracker();
         }
         UpdateTrackerAlpha();
+        if (IsLogOpen)
+        {
+            UpdateLogScrolling();
+        }
 
         // Notices count down only while you can see them.
         if (noticeTimer > 0f && !isDialogueOpen && !IsLogOpen)
@@ -170,6 +180,81 @@ public class QuestUI : MonoBehaviour
                 RefreshTracker();
             }
         }
+    }
+
+    // More text than paper: the mouse wheel, dragging a finger over the paper, or Page Up and Page Down.
+    private void UpdateLogScrolling()
+    {
+        Vector2 pointer = Vector2.zero;
+        bool hasPointer = false;
+        bool pressed = false;
+        bool held = false;
+        if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.isPressed)
+        {
+            pointer = Touchscreen.current.primaryTouch.position.ReadValue();
+            hasPointer = true;
+            held = true;
+            pressed = Touchscreen.current.primaryTouch.press.wasPressedThisFrame;
+        }
+        else if (Mouse.current != null)
+        {
+            pointer = Mouse.current.position.ReadValue();
+            hasPointer = true;
+            held = Mouse.current.leftButton.isPressed;
+            pressed = Mouse.current.leftButton.wasPressedThisFrame;
+
+            float wheel = Mouse.current.scroll.ReadValue().y;
+            RuledPaper hovered = PaperAt(pointer);
+            if (wheel != 0f && hovered != null)
+            {
+                hovered.Scroll(wheel > 0f ? -1 : 1);
+            }
+        }
+
+        if (hasPointer && pressed)
+        {
+            dragPaper = PaperAt(pointer);
+            dragStartY = pointer.y;
+            dragStartRow = dragPaper != null ? dragPaper.FirstVisible : 0;
+        }
+        if (dragPaper != null && held)
+        {
+            // One row per row of paper the finger moved, up drags the text up.
+            Vector3[] corners = new Vector3[4];
+            dragPaper.Rect.GetWorldCorners(corners);
+            float paperPixels = Mathf.Abs(RectTransformUtility.WorldToScreenPoint(logCamera, corners[1]).y - RectTransformUtility.WorldToScreenPoint(logCamera, corners[0]).y);
+            float pixelsPerRow = paperPixels / Mathf.Max(1f, dragPaper.Rect.sizeDelta.y) * dragPaper.Pitch;
+            int rows = Mathf.RoundToInt((pointer.y - dragStartY) / Mathf.Max(1f, pixelsPerRow));
+            dragPaper.Scroll(dragStartRow + rows - dragPaper.FirstVisible);
+        }
+        else
+        {
+            dragPaper = null;
+        }
+
+        if (Keyboard.current != null)
+        {
+            if (Keyboard.current.pageDownKey.wasPressedThisFrame)
+            {
+                detailPaper.Scroll(detailPaper.ScrollRows - 1);
+            }
+            else if (Keyboard.current.pageUpKey.wasPressedThisFrame)
+            {
+                detailPaper.Scroll(-(detailPaper.ScrollRows - 1));
+            }
+        }
+    }
+
+    private RuledPaper PaperAt(Vector2 a_screenPoint)
+    {
+        foreach (RuledPaper paper in new[] { listPaper, detailPaper })
+        {
+            if (paper != null && RectTransformUtility.RectangleContainsScreenPoint(paper.Rect, a_screenPoint, logCamera))
+            {
+                return paper;
+            }
+        }
+        return null;
     }
 
     public void OpenLog()
@@ -431,77 +516,128 @@ public class QuestUI : MonoBehaviour
         trackerWindow.anchoredPosition = new Vector2(Mathf.Round(topLeft.x / scale), Mathf.Round(topLeft.y / scale));
     }
 
-    private void RefreshLog()
+    private void RefreshLog(bool a_selectionMoved = true)
     {
-        StringBuilder list = new StringBuilder();
-        list.AppendLine(logTitle);
+        listPaper.SetContent(listPaper.Layout(BuildListParagraphs()), true);
+        // Keep the selected quest in view, all of its rows.
+        int first = -1;
+        int last = -1;
+        List<RuledPaper.Row> rows = listPaper.Layout(BuildListParagraphs());
+        for (int i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].tag == selectedIndex)
+            {
+                first = first < 0 ? i : first;
+                last = i;
+            }
+        }
+        if (first >= 0)
+        {
+            listPaper.ScrollToShow(first, last);
+        }
+
+        List<RuledPaper.Paragraph> details = logEntries.Count > 0 ? BuildDetailParagraphs(logEntries[selectedIndex]) : new List<RuledPaper.Paragraph>();
+        detailPaper.SetContent(detailPaper.Layout(details), !a_selectionMoved);
+    }
+
+    /// <summary>
+    /// The quests of the list, one paragraph each with a bullet: the selected one in red with a cursor,
+    /// finished ones greyed out.
+    /// </summary>
+    private List<RuledPaper.Paragraph> BuildListParagraphs()
+    {
+        List<RuledPaper.Paragraph> paragraphs = new List<RuledPaper.Paragraph>();
         if (logEntries.Count == 0)
         {
-            list.AppendLine().Append(Colored(emptyLogText, inkDoneColor));
+            paragraphs.Add(new RuledPaper.Paragraph { text = emptyLogText, color = inkDoneColor, tag = -1 });
         }
 
         for (int i = 0; i < logEntries.Count; i++)
         {
             QuestProgress entry = logEntries[i];
-            string title = Truncate(entry.Quest.Title, listMaxCharacters);
-            string line = (i == selectedIndex ? "> " : "  ") + title;
-
-            Color color = i == selectedIndex ? inkHighlightColor : inkColor;
-            if (entry.State == QuestState.Completed && i != selectedIndex)
+            bool isSelected = i == selectedIndex;
+            bool isDone = entry.State == QuestState.Completed;
+            Color color = isSelected ? inkHighlightColor : isDone ? inkDoneColor : inkColor;
+            paragraphs.Add(new RuledPaper.Paragraph
             {
-                color = inkDoneColor;
-            }
-            list.AppendLine().Append(Colored(line, color));
+                text = entry.Quest.Title,
+                color = color,
+                bullet = true,
+                bulletColor = color,
+                cursor = isSelected,
+                tag = i,
+            });
         }
-        listText.text = list.ToString();
-
-        detailText.text = logEntries.Count > 0 ? BuildDetails(logEntries[selectedIndex]) : "";
+        return paragraphs;
     }
 
-    private string BuildDetails(QuestProgress a_progress)
+    private List<RuledPaper.Paragraph> BuildDetailParagraphs(QuestProgress a_progress)
     {
         Quest quest = a_progress.Quest;
-        StringBuilder builder = new StringBuilder();
-
-        builder.Append(Colored(quest.Title, inkHighlightColor));
+        List<RuledPaper.Paragraph> paragraphs = new List<RuledPaper.Paragraph>();
+        string title = quest.Title;
         if (quest == trackedQuest && a_progress.State != QuestState.Completed)
         {
-            builder.Append(Colored(" *", inkHighlightColor));
+            title += " *";
         }
-        builder.AppendLine();
+        paragraphs.Add(Plain(title, inkHighlightColor));
 
         if (!string.IsNullOrEmpty(quest.Description))
         {
-            builder.AppendLine(DialogueManager.FormatText(quest.Description));
+            paragraphs.Add(Plain(DialogueManager.FormatText(quest.Description), inkColor));
         }
 
-        builder.AppendLine();
+        paragraphs.Add(Plain("", inkColor));
         if (a_progress.State == QuestState.Completed)
         {
-            builder.AppendLine(Colored(completedNotice, inkDoneColor));
+            paragraphs.Add(Plain(completedNotice, inkDoneColor));
         }
-        AppendObjectives(builder, a_progress, false);
+        foreach (ObjectiveLine objective in GetObjectiveLines(a_progress, false))
+        {
+            paragraphs.Add(new RuledPaper.Paragraph
+            {
+                text = objective.text,
+                color = objective.color,
+                bullet = true,
+                bulletColor = objective.color,
+                tag = -1,
+            });
+        }
 
         string rewards = BuildRewards(quest);
         if (!string.IsNullOrEmpty(rewards))
         {
-            builder.AppendLine().AppendLine().Append("Reward: ").Append(rewards);
+            paragraphs.Add(Plain("", inkColor));
+            paragraphs.Add(Plain("Reward: " + rewards, inkColor));
         }
-        return builder.ToString();
+        return paragraphs;
     }
 
-    private void AppendObjectives(StringBuilder a_builder, QuestProgress a_progress, bool a_onlyOpen)
+    private static RuledPaper.Paragraph Plain(string a_text, Color a_color)
     {
+        return new RuledPaper.Paragraph { text = a_text, color = a_color, tag = -1 };
+    }
+
+    private struct ObjectiveLine
+    {
+        public string text;
+        public Color color;
+    }
+
+    // The steps of a quest as the log shows them: the turn in first when it is ready, done steps greyed.
+    private List<ObjectiveLine> GetObjectiveLines(QuestProgress a_progress, bool a_onlyOpen)
+    {
+        List<ObjectiveLine> lines = new List<ObjectiveLine>();
         Quest quest = a_progress.Quest;
         if (a_progress.State == QuestState.ReadyToTurnIn)
         {
             string turnIn = string.IsNullOrEmpty(quest.TurnInText) ? "Report back" : quest.TurnInText;
-            a_builder.AppendLine().Append(Colored("- " + turnIn, inkHighlightColor));
+            lines.Add(new ObjectiveLine { text = turnIn, color = inkHighlightColor });
         }
 
         if (a_onlyOpen && a_progress.State != QuestState.Active)
         {
-            return;
+            return lines;
         }
 
         for (int i = 0; i < quest.Objectives.Count; i++)
@@ -518,19 +654,19 @@ public class QuestUI : MonoBehaviour
             }
 
             QuestObjective objective = quest.Objectives[i];
-            string line = "- " + objective.GetDescription();
+            string line = objective.GetDescription();
             if (objective.RequiredAmount > 1)
             {
                 line += " " + a_progress.GetProgress(i) + "/" + objective.RequiredAmount;
             }
-            a_builder.AppendLine().Append(Colored(line, isDone ? inkDoneColor : inkColor));
+            lines.Add(new ObjectiveLine { text = line, color = isDone ? inkDoneColor : inkColor });
 
-            // The tracker only shows the current step of an in order quest.
             if (a_onlyOpen && quest.ObjectivesInOrder)
             {
                 break;
             }
         }
+        return lines;
     }
 
     private static string BuildRewards(Quest a_quest)
@@ -563,15 +699,6 @@ public class QuestUI : MonoBehaviour
     private static string Colored(string a_text, Color a_color)
     {
         return "<color=#" + ColorUtility.ToHtmlStringRGB(a_color) + ">" + a_text + "</color>";
-    }
-
-    private static string Truncate(string a_text, int a_maxCharacters)
-    {
-        if (a_text.Length <= a_maxCharacters)
-        {
-            return a_text;
-        }
-        return a_text.Substring(0, Mathf.Max(0, a_maxCharacters - 2)) + "..";
     }
 
     // Copy the font, window sprite and scaling of the dialogue box.
@@ -676,57 +803,34 @@ public class QuestUI : MonoBehaviour
         outline.effectColor = trackerOutlineColor;
         outline.effectDistance = new Vector2(1f, -1f);
 
-        // Quest log, centered: list on the left, details on the right.
+        // Quest log, centered: list on the left, details on the right, both on ruled paper.
         RectTransform logRect = new GameObject("Quest Log", typeof(RectTransform)).GetComponent<RectTransform>();
         logRect.SetParent(canvasObject.transform, false);
-        logRect.sizeDelta = logSize;
         logRoot = logRect.gameObject;
+        logCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
 
-        RectTransform listWindow = CreatePaper("Quest List", logRect, new Vector2(0f, 1f), new Vector2(listWidth, logSize.y));
-        listText = CreateText(listWindow, TextAnchor.UpperLeft);
-        listText.color = inkColor;
-        Text hint = CreateText(listWindow, TextAnchor.LowerLeft);
-        hint.text = Colored(hintText, inkDoneColor);
+        Vector2Int margin = new Vector2Int(Mathf.RoundToInt(padding.x), Mathf.RoundToInt(padding.y));
+        int listPaperWidth = Mathf.RoundToInt(listWidth);
+        int detailWidth = Mathf.RoundToInt(logSize.x - listWidth - 4f);
+        // The title on the first row and the keys on the last two stay, the quests in between scroll.
+        listPaper = new RuledPaper("Quest List", logRect, new Vector2(0f, 1f), listPaperWidth, logRows, 1, 2,
+                                   font, fontSize, margin, paperColor, paperEdgeColor, paperLineColor);
+        detailPaper = new RuledPaper("Quest Details", logRect, new Vector2(1f, 1f), detailWidth, logRows, 0, 0,
+                                     font, fontSize, margin, paperColor, paperEdgeColor, paperLineColor);
+        listPaper.SetArrowColor(inkDoneColor);
+        detailPaper.SetArrowColor(inkDoneColor);
+        int height = Mathf.RoundToInt(listPaper.Rect.sizeDelta.y);
+        logRect.sizeDelta = new Vector2(listPaperWidth + 4 + detailWidth, height);
 
-        float detailWidth = logSize.x - listWidth - 4f;
-        RectTransform detailWindow = CreatePaper("Quest Details", logRect, new Vector2(1f, 1f), new Vector2(detailWidth, logSize.y));
-        detailText = CreateText(detailWindow, TextAnchor.UpperLeft);
-        detailText.color = inkColor;
+        listPaper.SetFixedTop(listPaper.Layout(new[] { new RuledPaper.Paragraph { text = logTitle, color = inkColor, tag = -1 } }));
+        List<RuledPaper.Row> hint = new List<RuledPaper.Row>();
+        foreach (string line in hintText.Split('\n'))
+        {
+            hint.Add(new RuledPaper.Row { text = line, color = inkDoneColor, tag = -1 });
+        }
+        listPaper.SetFixedBottom(hint);
 
         logRoot.SetActive(false);
-    }
-
-    // A sheet of note paper: flat, ruled every line, with a dark edge. Nothing like the text box.
-    private RectTransform CreatePaper(string a_name, Transform a_parent, Vector2 a_corner, Vector2 a_size)
-    {
-        RectTransform paper = new GameObject(a_name, typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
-        paper.SetParent(a_parent, false);
-        paper.anchorMin = paper.anchorMax = paper.pivot = a_corner;
-        paper.anchoredPosition = Vector2.zero;
-        paper.sizeDelta = a_size;
-        Image image = paper.GetComponent<Image>();
-        image.color = paperColor;
-        image.raycastTarget = false;
-        Outline edge = paper.gameObject.AddComponent<Outline>();
-        edge.effectColor = paperEdgeColor;
-        edge.effectDistance = new Vector2(1f, -1f);
-
-        // Ruled lines under the text, one per line of text.
-        float lineHeight = fontSize + 2f;
-        for (float y = padding.y + lineHeight; y < a_size.y - padding.y; y += lineHeight)
-        {
-            RectTransform line = new GameObject("Line", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
-            line.SetParent(paper, false);
-            line.anchorMin = new Vector2(0f, 1f);
-            line.anchorMax = new Vector2(1f, 1f);
-            line.pivot = new Vector2(0.5f, 1f);
-            line.offsetMin = new Vector2(padding.x - 2f, -y - 1f);
-            line.offsetMax = new Vector2(-padding.x + 2f, -y);
-            Image lineImage = line.GetComponent<Image>();
-            lineImage.color = paperLineColor;
-            lineImage.raycastTarget = false;
-        }
-        return paper;
     }
 
     private RectTransform CreateWindow(string a_name, Transform a_parent, Vector2 a_corner, Vector2 a_position, Vector2 a_size)
