@@ -1,0 +1,97 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc0683895cce8864a809bbfc39f3780b, type: 3}
+  m_Name: Checkpoints
+  m_EditorClassIdentifier: Assembly-CSharp::ActList
+  acts:
+  - buttonName: Floor 5
+    title: 'Act 1: Schleep Studios, floor 5'
+    scene: Studio Floor 5
+    arrival: FromTown
+    flags:
+    - intro_seen:MC Bedroom
+    - intro_seen:MC Livingroom
+    - changed_clothes
+    - used_toilet
+    - kid_intro_done
+    items: []
+    money: 0
+    party: []
+    quests:
+    - {fileID: 11400000, guid: 0263e90af065d7a4b903331951a83fd7, type: 2}
+    setOutfit: 1
+    outfit: 0
+  - buttonName: Banana
+    title: 'Act 1: the Banana''s room'
+    scene: Banana Room
+    arrival: FromFloor6
+    flags:
+    - intro_seen:MC Bedroom
+    - intro_seen:MC Livingroom
+    - changed_clothes
+    - used_toilet
+    - kid_intro_done
+    - dad_office_talked
+    items: []
+    money: 20
+    party: []
+    quests:
+    - {fileID: 11400000, guid: 0263e90af065d7a4b903331951a83fd7, type: 2}
+    - {fileID: 11400000, guid: cf068a92ebfe0f34e82ff9bd64a764ca, type: 2}
+    setOutfit: 1
+    outfit: 0
+  - buttonName: MBK house
+    title: 'Act 1: MBK''s house'
+    scene: City
+    arrival: FromMBKHouse
+    flags:
+    - intro_seen:MC Bedroom
+    - intro_seen:MC Livingroom
+    - changed_clothes
+    - used_toilet
+    - kid_intro_done
+    - dad_office_talked
+    - banana_blessed
+    - mbk_joined
+    items: []
+    money: 0
+    party:
+    - {fileID: 11400000, guid: 1ffd7d4dc99579c48b92a7195e9549f0, type: 2}
+    quests:
+    - {fileID: 11400000, guid: 0263e90af065d7a4b903331951a83fd7, type: 2}
+    - {fileID: 11400000, guid: cf068a92ebfe0f34e82ff9bd64a764ca, type: 2}
+    setOutfit: 1
+    outfit: 0
+  - buttonName: Sewers
+    title: 'Act 1: the sewers (end)'
+    scene: City
+    arrival: AtSewers
+    flags:
+    - intro_seen:MC Bedroom
+    - intro_seen:MC Livingroom
+    - changed_clothes
+    - used_toilet
+    - kid_intro_done
+    - dad_office_talked
+    - banana_blessed
+    - mbk_joined
+    - mbk_house_talked
+    - scanner_obtained
+    items:
+    - {fileID: 11400000, guid: 62a4774bf1342bf4bb1deeeccd3405b2, type: 2}
+    money: 0
+    party: []
+    quests:
+    - {fileID: 11400000, guid: 0263e90af065d7a4b903331951a83fd7, type: 2}
+    - {fileID: 11400000, guid: cf068a92ebfe0f34e82ff9bd64a764ca, type: 2}
+    setOutfit: 1
+    outfit: 0

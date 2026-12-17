@@ -9,13 +9,22 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 978b60db378ce2840a9154dfc7ff5f49, type: 3}
+  m_Script: {fileID: 11500000, guid: 53446110ec59f58459afea1d9945ec87, type: 3}
   m_Name: Pray to Banana
   m_EditorClassIdentifier: 
   name: Pray to Banana
-  description: Listen to Banana's music.
-  questRewards:
-  - Banana peel
-  NPC_ID: eca6ec6d-a0fb-4ac0-a772-5680bfd9028f
-  speakAmount: 1
-  completeDialogue: {fileID: 11400000, guid: b87f27a99d75d454cb63b94c67e94e0a, type: 2}
+  description: Dad says the Banana on the 6th floor should give MC his blessing.
+  objectivesInOrder: 1
+  objectives:
+  - description: Get the Banana's blessing on the 6th floor
+    type: 2
+    target: banana_blessed
+    item: {fileID: 0}
+    requiredAmount: 1
+  requiresTurnIn: 0
+  turnInText: 
+  moneyReward: 0
+  itemRewards: []
+  questRewards: []
+  onCompleteCommands: []
+  completeDialogue: {fileID: 11400000, guid: 0d6a539987e958f4caee2bad1f06e634, type: 2}

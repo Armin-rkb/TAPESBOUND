@@ -18,8 +18,24 @@ MonoBehaviour:
   objectivesInOrder: 1
   objectives:
   - description: 'Visit Dad at work: Schleep Studios, fifth floor'
+    type: 2
+    target: dad_office_talked
+    item: {fileID: 0}
+    requiredAmount: 1
+  - description: Get the Banana's blessing on the 6th floor
+    type: 2
+    target: banana_blessed
+    item: {fileID: 0}
+    requiredAmount: 1
+  - description: Go with the kid to his house, next to Shoenice's house (west side
+      of town)
+    type: 2
+    target: scanner_obtained
+    item: {fileID: 0}
+    requiredAmount: 1
+  - description: 'Check out the sewers: the manhole in the middle of town'
     type: 3
-    target: visit_dad_at_work
+    target: sewers
     item: {fileID: 0}
     requiredAmount: 1
   requiresTurnIn: 0

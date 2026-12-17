@@ -48,3 +48,5 @@ MonoBehaviour:
   outTime: 0.35
   inTime: 0.35
   steps: 4
+  endCard: {fileID: 21300000, guid: 088ba99195686374592d1246a1eba1b2, type: 3}
+  endCardTime: 5

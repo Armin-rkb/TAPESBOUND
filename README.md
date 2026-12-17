@@ -107,13 +107,14 @@ Player 1 plays the leader with the keyboard and the first controller they use. A
 
 ## The demo, scene by scene
 
-The build list is the order of the demo: **Underwhere Train** (prologue) → **MC Bedroom** → **MC Livingroom** → **MC Dad Room** → **MC Bathroom** → **City**. The other scenes stay in the project for testing but are not in the build.
+The build list is the order of the demo: **Underwhere Train** (prologue) → **MC Bedroom** → **MC Livingroom** → **MC Dad Room** → **MC Bathroom** → **Studio Floor 5** → **Studio Floor 6** → **Banana Room** → **MBK Room** → **City**. The other scenes stay in the project for testing but are not in the build.
 
 - A door to another scene is a `LevelLoader` on a trigger collider: set **Scene Name** and **Arrival**. Only the player sets it off.
 - Put a `SceneArrival` where the player should come out and give it the same **Id** as the door's Arrival. Without one the player stays where the scene put them.
 - Bedroom: the door on the left goes down to the living room, the chest of drawers is MC's closet (change out of the pajamas). Living room: the door on the left goes back up, the two doors in the back wall go to Dad's room and the bathroom, the open door on the right goes out to the City. The way out of Dad's room and the bathroom is the rug at the bottom. In the City the door the player starts next to leads back into the house.
 - Act 1, the house: the screen shakes now and then (`ShakeNowAndThen`) until MC meets the kid outside (`kid_intro_done`). The front door only opens once MC is dressed (`changed_clothes`) and used the toilet (`used_toilet`); before that it says why (EventTriggerZones on the door, the door itself has a ConditionalActive). Using the toilet fades out and in and puts the kid at the bathroom window. Outside, the first time, the kid's scene plays (timeline *MBK Outside* in City, started by the trigger at the door) and starts the quest *Missing Underwear*.
-- The new art is in `Assets/Sprites/Act1`, drawn by `Tools/Act1Art/make_act1_art.py` in the style of the living room. Replace any file by hand-made art with the same name and size.
+- Act 1, the town: Schleep Studios is the big building east of MC's house (the sign covers TOWN HALL). Floor 5 has the helpdesk, two desks, the elevator and Dad, who walks over the first time (timeline *Dad Office*), gives cash and starts *Pray to Banana*. The elevator is a check on its doors (`GoToScene` on GenericEvents). Floor 6 has Kappert, Jesse's PC and the Banana's door (open once `dad_office_talked`). Tipping the Banana sets `banana_blessed`, which completes the quest. Coming out of the studio MBK runs up and joins the party (timeline *MBK Runs Up*). At his house (the small orange one next to Shoenice's) he talks, then MC finds the Sewer Scanner under his pillow and MBK stays home. The Sumo Wrestler on the manhole in the middle of town ends the demo with the To be continued card (`EndDemo`), then the first screen.
+- The new art is in `Assets/Sprites/Act1`, drawn by `Tools/Act1Art/make_act1_art.py` and `make_act1_round2_art.py` in the style of the living room. Replace any file by hand-made art with the same name and size.
 - Every door uses the same pixel transition (`ScreenTransition`): the picture breaks up into bigger and bigger pixels while it darkens in steps, and comes back the same way in the next area. Its style (mosaic or only darkening), times and steps are on `Assets/Resources/Screen Transition.prefab`. The train chapter's cutscene fades stay as they are.
 - A timeline that plays when its scene loads (the bedroom wake-up, Dad's "Morning son!") is an intro: it only plays the first time. Coming back through a door, or continuing a saved game, skips it, so the player comes out at the door. The flag `intro_seen:<scene name>` remembers it.
 - Doors don't work while a cutscene moves the player around.
@@ -144,6 +145,7 @@ Up/down (arrows, d-pad, stick) picks, **Space / Enter / A** does it, **Shift / E
 | Entry | Does |
 | --- | --- |
 | Jump to an act | Starts an act from the act list, like Acts. |
+| Jump to a checkpoint | Places inside Act 1 with the flags, quests, money, items and party they need: studio floor 5, the Banana's room, MBK's house, the sewers (end). They are entries in `Assets/Resources/Checkpoints.asset`. |
 | Jump to a scene | Any scene of the build, at where it starts or at any of its arrival points. |
 | Flags | Every flag the game uses, tap to switch it on or off. |
 | Quests | Per quest: start, advance one step, complete, reset (never started). |
