@@ -104,6 +104,111 @@ def save(im, *path):
     print("wrote", os.path.relpath(full, ROOT))
 
 
+# ---------------------------------------------------------------- pieces of the living room
+
+def living_room_piece(box, background):
+    """A piece of the hand-made living room with its wall or floor taken out, e.g. a wall lamp."""
+    im = Image.open(LIVING_ROOM).convert("RGBA").crop(box)
+    keep = set(c[:3] for c in background)
+    for y in range(im.height):
+        for x in range(im.width):
+            if im.getpixel((x, y))[:3] in keep:
+                im.putpixel((x, y), CLEAR)
+    return im
+
+
+LIVING_WALLS = [(234, 206, 165), (217, 192, 118), (136, 136, 61), (86, 96, 42), (200, 160, 72), (152, 112, 40), (145, 108, 83), (64, 64, 64)]
+
+
+def wall_lamp():
+    return living_room_piece((48, 6, 63, 32), [(217, 192, 118), (234, 206, 165)])
+
+
+def wall_shelf():
+    return living_room_piece((206, 14, 274, 34), [(234, 206, 165)])
+
+
+def floor_lamp():
+    return living_room_piece((64, 48, 80, 72), [(136, 136, 61), (86, 96, 42), (200, 160, 72), (152, 112, 40), (145, 108, 83), (64, 64, 64)])
+
+
+def darker(c, amount=0.82):
+    return (int(c[0] * amount), int(c[1] * amount), int(c[2] * amount), 255)
+
+
+def lighter(c, amount=1.08):
+    return (min(255, int(c[0] * amount)), min(255, int(c[1] * amount)), min(255, int(c[2] * amount)), 255)
+
+
+def polish_room(im, walls, lamps=True):
+    """The finishing touches the living room has: a shadow under the ceiling, light along the
+    corners, a soft shadow where the floor meets the walls, and wall lamps on the side walls."""
+    w = im.width
+    right_corner = w - 64
+    # Ceiling shadow: two dithered rows at the top of every wall.
+    for x in range(w):
+        for y in (0, 1):
+            c = im.getpixel((x, y))
+            if c in (walls.back, walls.side) and (x + y) % 2 == 0:
+                im.putpixel((x, y), darker(c))
+        if im.getpixel((x, 2)) in (walls.back, walls.side) and x % 4 == 0:
+            im.putpixel((x, 2), darker(im.getpixel((x, 2))))
+    # Light catching the corners next to the corner lines.
+    for y in range(0, 44):
+        for x in (64, right_corner - 1):
+            if im.getpixel((x, y)) == walls.back:
+                im.putpixel((x, y), lighter(walls.back, 1.04))
+        for x in (62, right_corner + 1):
+            if im.getpixel((x, y)) == walls.side:
+                im.putpixel((x, y), lighter(walls.side, 1.06))
+    # Shadow on the floor along the walls, dithered like the SNES did it.
+    for x in range(64, right_corner):
+        for y, step in ((64, 2), (65, 4)):
+            if (x // 1) % step == 0:
+                c = im.getpixel((x, y))
+                if c[3]:
+                    im.putpixel((x, y), darker(c, 0.85))
+    for x in range(0, 63):
+        k = 62 - x
+        for y in (66 + k, 67 + k):
+            if y < 128 and (x + y) % 2 == 0:
+                c = im.getpixel((x, y))
+                im.putpixel((x, y), darker(c, 0.85))
+            xr = w - 1 - x
+            if y < 128 and (xr + y) % 2 == 0:
+                c = im.getpixel((xr, y))
+                im.putpixel((xr, y), darker(c, 0.85))
+    if lamps:
+        lamp = recolor_to_wall(wall_lamp(), walls)
+        paste(im, lamp, 36, 8)
+        paste(im, lamp.transpose(Image.FLIP_LEFT_RIGHT), w - 36 - lamp.width, 8)
+    return im
+
+
+def recolor_to_wall(piece, walls):
+    """Wall lamps keep their metal, only drop-shadow pixels take the wall's darker tone."""
+    return piece
+
+
+def drop_shadow(im, x0, x1, y):
+    """A dithered shadow line under furniture standing on the floor."""
+    for x in range(x0, x1 + 1):
+        for dy in (0, 1):
+            if (x + dy) % 2 == 0:
+                c = im.getpixel((x, y + dy))
+                if c[3]:
+                    im.putpixel((x, y + dy), darker(c, 0.78))
+
+
+def hatched_rug(im, x0, y0, x1, y1, base, line, edge=OUTLINE_DARK):
+    """A rug with the diagonal weave of the living room's carpet."""
+    box(im, x0, y0, x1, y1, base, edge)
+    for y in range(y0 + 1, y1):
+        for x in range(x0 + 1, x1):
+            if (x - y) % 4 == 0:
+                im.putpixel((x, y), line)
+
+
 # ---------------------------------------------------------------- rooms
 
 class Walls:
@@ -269,6 +374,7 @@ def dad_room():
                   wainscot_side=rgba((72, 82, 124)), wainscot_line=rgba((72, 82, 124)))
     im = draw_room(256, walls, lambda x, y: FLOOR)
     floor_marks(im, 18, 7)
+    hatched_rug(im, 78, 74, 180, 112, rgba((112, 120, 150)), rgba((92, 100, 130)))
 
     # A poster on the back wall and a clock, so the wall isn't empty.
     box(im, 104, 10, 125, 36, rgba((240, 232, 200)), OUTLINE)
@@ -283,6 +389,8 @@ def dad_room():
 
     dresser(im, 70, 40)
     bed(im, 146, 44)
+    drop_shadow(im, 147, 185, 76)
+    paste(im, floor_lamp(), 128, 44)
 
     # The mess.
     clothes_pile(im, 30, 98, WHITE, BLUE_DARK)
@@ -300,7 +408,7 @@ def dad_room():
     can(im, 196, 80)
 
     doormat(im, 128, 127)
-    return im
+    return polish_room(im, walls)
 
 
 def bathroom():
@@ -350,11 +458,14 @@ def bathroom():
     box(im, 139, 54, 147, 70, WHITE_SHADE, OUTLINE)
     vline(im, 141, 55, 69, WHITE)
 
+    # Shadows under the tub and the sink.
+    drop_shadow(im, 67, 105, 79)
+    drop_shadow(im, 139, 147, 71)
+
     # A bath mat in front of the tub, and the way out.
-    box(im, 72, 84, 98, 92, rgba((120, 178, 178)), OUTLINE)
-    rect(im, 74, 86, 96, 90, rgba((152, 200, 200)))
+    hatched_rug(im, 72, 84, 98, 92, rgba((120, 178, 178)), rgba((96, 152, 156)))
     doormat(im, 112, 127)
-    return im
+    return polish_room(im, walls)
 
 
 # ---------------------------------------------------------------- objects
