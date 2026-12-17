@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -136,6 +136,14 @@ public class TouchControls : MonoBehaviour
     {
         float phoneScale = Mathf.Min(a_screenWidth, a_screenHeight) / a_phoneScreenSize;
         float barScale = Mathf.Max(a_picture.x, a_picture.y) / a_controlsSize;
-        return Mathf.Max(1f, Mathf.Min(phoneScale, barScale));
+        // Whole numbers keep the pixels of the buttons (and the letters on them) even: the nearest one,
+        // or one smaller when that would not fit in the bars.
+        float scale = Mathf.Min(phoneScale, barScale);
+        float whole = Mathf.Round(scale);
+        if (whole > barScale)
+        {
+            whole = Mathf.Floor(scale);
+        }
+        return Mathf.Max(1f, whole);
     }
 }

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -36,6 +36,7 @@ public class CoopUI : MonoBehaviour
     [SerializeField] private float noticeTime = 2.5f;
 
     private CanvasScaler sceneScaler = null;
+    private CanvasScaler overlayScaler = null;
     private Text noticeText = null;
     private float noticeTimer = 0f;
     private readonly Dictionary<int, Transform> tags = new Dictionary<int, Transform>();
@@ -90,6 +91,10 @@ public class CoopUI : MonoBehaviour
     private void LateUpdate()
     {
         UpdateTags();
+        if (overlayScaler != null)
+        {
+            overlayScaler.scaleFactor = PixelScale.Whole(Screen.width, Screen.height);
+        }
 
         if (noticeTimer > 0f)
         {
@@ -277,18 +282,12 @@ public class CoopUI : MonoBehaviour
         canvas.sortingOrder = sortingOrder;
         canvas.pixelPerfect = true;
 
+        // On the screen, not the picture: scaled by whole numbers like the picture, so the letters stay sharp.
         CanvasScaler scaler = canvasObject.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(256, 224);
-        scaler.referencePixelsPerUnit = 32;
-        scaler.matchWidthOrHeight = 0.5f;
-        if (sceneScaler != null)
-        {
-            scaler.referenceResolution = sceneScaler.referenceResolution;
-            scaler.referencePixelsPerUnit = sceneScaler.referencePixelsPerUnit;
-            scaler.screenMatchMode = sceneScaler.screenMatchMode;
-            scaler.matchWidthOrHeight = sceneScaler.matchWidthOrHeight;
-        }
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+        scaler.referencePixelsPerUnit = sceneScaler != null ? sceneScaler.referencePixelsPerUnit : 32;
+        scaler.scaleFactor = PixelScale.Whole(Screen.width, Screen.height);
+        overlayScaler = scaler;
 
         // Top right, the quest tracker is on the left.
         RectTransform noticeRect = new GameObject("Notice", typeof(RectTransform)).GetComponent<RectTransform>();

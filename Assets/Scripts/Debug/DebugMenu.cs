@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -543,7 +543,7 @@ public class DebugMenu : MonoBehaviour
     }
 
     // Whole-number scale of the 16 px font, like the game's picture.
-    private static int Scale => Mathf.Max(1, Mathf.FloorToInt(Mathf.Min(Screen.width / 256f, Screen.height / 224f)));
+    private static int Scale => PixelScale.Whole(Screen.width, Screen.height);
 
     private void OnGUI()
     {
@@ -565,7 +565,8 @@ public class DebugMenu : MonoBehaviour
         int size = 16 * scale;
         float rowHeight = size + 6 * scale;
         float width = Mathf.Min(Screen.width - 8 * scale, 300 * scale);
-        Rect panel = new Rect((Screen.width - width) / 2f, 4 * scale, width, Screen.height - 8 * scale);
+        // Whole pixels: half a pixel blurs every letter.
+        Rect panel = new Rect(Mathf.Floor((Screen.width - width) / 2f), 4 * scale, width, Screen.height - 8 * scale);
         DrawRect(panel, Back_);
         DrawFrame(panel, Text, scale);
 
