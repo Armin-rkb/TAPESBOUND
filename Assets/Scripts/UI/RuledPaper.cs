@@ -43,6 +43,8 @@ public class RuledPaper
     }
 
     public const int BulletSize = 3;
+    // Room the UI leaves around every letter of a font.
+    private const int GlyphPadding = 1;
 
     public RectTransform Rect { get; private set; }
     public int RowCount => slots.Count;
@@ -467,11 +469,13 @@ public class RuledPaper
             && TryGetBounds("gjpqy", settings, out _, out float descender)
             && TryGetBounds("xvwz", settings, out float xTop, out _))
         {
-            // Vertices go down from the top of the text, y is negative.
-            result.glyphTop = Mathf.RoundToInt(-tallTop);
-            result.baseline = Mathf.RoundToInt(-baseline);
-            result.glyphBottom = Mathf.RoundToInt(-descender) - 1;
-            result.xHeightTop = Mathf.RoundToInt(-xTop);
+            // Vertices go down from the top of the text, y is negative. Each letter's quad has a pixel of
+            // room around the letter (seen in the game: the letters of the 16 px font are 11 pixels tall,
+            // their quads 13), so the letters start a pixel lower and end a pixel higher.
+            result.glyphTop = Mathf.RoundToInt(-tallTop) + GlyphPadding;
+            result.baseline = Mathf.RoundToInt(-baseline) - GlyphPadding;
+            result.glyphBottom = Mathf.RoundToInt(-descender) - 1 - GlyphPadding;
+            result.xHeightTop = Mathf.RoundToInt(-xTop) + GlyphPadding;
         }
         return result;
     }
