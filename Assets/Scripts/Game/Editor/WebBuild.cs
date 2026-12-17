@@ -37,7 +37,10 @@ public static class WebBuild
     public static BuildReport Build()
     {
         ApplyWebSettings();
+        // The label before the catalogs below change, they are part of every build.
+        buildLabel = CurrentBuildLabel();
         SaveCatalogBuilder.Refresh();
+        DebugCatalogBuilder.Refresh(buildLabel);
 
         string[] scenes = EditorBuildSettings.scenes.Where(a_scene => a_scene.enabled).Select(a_scene => a_scene.path).ToArray();
         CleanOutputFolder();
@@ -76,17 +79,22 @@ public static class WebBuild
         return commit + " " + a_date.ToString("yyyy-MM-dd");
     }
 
+    private static string buildLabel = null;
+
+    private static string CurrentBuildLabel()
+    {
+        string commit = Git("rev-parse --short HEAD");
+        bool hasChanges = !string.IsNullOrEmpty(Git("status --porcelain --untracked-files=no"));
+        return BuildLabel(commit, hasChanges, DateTime.Now);
+    }
+
     private static void WriteBuildLabel()
     {
         string page = Path.Combine(OutputFolder, "index.html");
-        if (!File.Exists(page))
+        if (File.Exists(page))
         {
-            return;
+            File.WriteAllText(page, File.ReadAllText(page).Replace("%BUILD_LABEL%", buildLabel ?? CurrentBuildLabel()));
         }
-
-        string commit = Git("rev-parse --short HEAD");
-        bool hasChanges = !string.IsNullOrEmpty(Git("status --porcelain --untracked-files=no"));
-        File.WriteAllText(page, File.ReadAllText(page).Replace("%BUILD_LABEL%", BuildLabel(commit, hasChanges, DateTime.Now)));
     }
 
     private static string Git(string a_arguments)

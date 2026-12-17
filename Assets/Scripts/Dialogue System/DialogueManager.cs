@@ -88,6 +88,11 @@ public class DialogueManager : MonoBehaviour
     private static readonly SystemMessages defaultMessages = new SystemMessages();
 
     public bool IsOpen => isOpen;
+
+    /// <summary>
+    /// Typing speed for testing (debug menu): 1 is normal, 0 shows every line at once.
+    /// </summary>
+    public static float TypingDelayMultiplier = 1f;
     public bool IsShowingOptions => isShowingOptions;
     public static SystemMessages Messages => instance != null && instance.systemMessages != null ? instance.systemMessages : defaultMessages;
 
@@ -279,6 +284,17 @@ public class DialogueManager : MonoBehaviour
 
         StartBuffer();
         ShowNextLine();
+    }
+
+    /// <summary>
+    /// Close the text box right away, skipping the lines left (debug menu). Their commands don't run.
+    /// </summary>
+    public void SkipConversation()
+    {
+        if (isOpen)
+        {
+            CloseDialogue();
+        }
     }
 
     public void CloseOptions()
@@ -484,7 +500,11 @@ public class DialogueManager : MonoBehaviour
                 visibleCharacters++;
             }
 
-            yield return new WaitForSeconds(dialogueDelay);
+            float delay = dialogueDelay * TypingDelayMultiplier;
+            if (delay > 0f)
+            {
+                yield return new WaitForSeconds(delay);
+            }
         }
 
         typingRoutine = null;

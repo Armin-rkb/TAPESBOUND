@@ -172,6 +172,19 @@ public class QuestManager : MonoBehaviour
         GameFlags.onFlagChanged += HandleFlagChanged;
     }
 
+    /// <summary>
+    /// Forget a quest as if it was never started (for testing, see the debug menu).
+    /// </summary>
+    public static void Forget(Quest a_quest)
+    {
+        if (a_quest != null && questLookup.TryGetValue(a_quest, out QuestProgress progress))
+        {
+            questLookup.Remove(a_quest);
+            questLog.Remove(progress);
+            onQuestUpdated?.Invoke(progress);
+        }
+    }
+
     public static QuestProgress GetProgress(Quest a_quest)
     {
         if (a_quest == null)

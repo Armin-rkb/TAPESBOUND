@@ -132,6 +132,33 @@ Every scene with a player gets the **Touch Controls** prefab (`Assets/Resources/
 **Acts** in the menu (and on the first screen, next to Continue / New game) asks which act to go to, then "Go to ...? Yes / No". Yes starts that act from its beginning, with the game as it is at that point, and saves from there.
 The acts are listed in `Assets/Resources/Acts.asset`: per act a short button name, the title for the question, the scene and arrival point it starts at, and the flags, items, money, party members and outfit it starts with. Add Act 2 to 4 as one more entry each (the text box has room for four).
 
+## Debug menu (for testing)
+
+Nothing of it shows until it is opened:
+- **F1** or **`** (backquote) on a keyboard, again to close;
+- on a phone: **five quick taps in the top left corner** of the screen;
+- or open the page with **?debug=1** at the end of the address, e.g. `https://armin-rkb.github.io/TAPESBOUND/?debug=1`.
+
+Up/down (arrows, d-pad, stick) picks, **Space / Enter / A** does it, **Shift / Esc / B** goes back. On a phone tap the rows (the on-screen d-pad rests while the menu is open). The game waits while it is open.
+
+| Entry | Does |
+| --- | --- |
+| Jump to an act | Starts an act from the act list, like Acts. |
+| Jump to a scene | Any scene of the build, at where it starts or at any of its arrival points. |
+| Flags | Every flag the game uses, tap to switch it on or off. |
+| Quests | Per quest: start, advance one step, complete, reset (never started). |
+| Items and money | Give or take any item, money +100 / -100. |
+| Party | Add or remove any character. |
+| Outfit | Pajamas or day clothes. |
+| Skip cutscene / Skip dialogue | Closes the text box; a cutscene jumps to its last moment, so what happens at its very end still happens. |
+| Fast text, Game speed | Lines show at once; 1x, 2x, 4x. |
+| Walk through walls, Fast walk | Walls let MC through (doors still work); walk 2.5 times as fast. |
+| Save now, Delete save, Restart act | |
+| Overlay | Build label, scene, player position, FPS, set flags, quest step, collider and trigger outlines. |
+| Sound | Mute. |
+
+The flags and arrival points come from `Assets/Resources/DebugCatalog.asset`, filled before every build (or *TAPESBOUND > Debug > Refresh Debug Catalog*).
+
 ## Saving
 
 The game saves by itself to `PlayerPrefs` as JSON, which in a web build stays in the browser:

@@ -115,6 +115,12 @@ public class PlayerController : MonoBehaviour
 
     private void Update()
     {
+        // The debug menu has the controls while it is open.
+        if (DebugMenu.IsOpen)
+        {
+            return;
+        }
+
         // The animator is off while talking, the new clothes show once it runs again.
         if (animator.isActiveAndEnabled)
         {
