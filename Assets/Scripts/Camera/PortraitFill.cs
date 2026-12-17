@@ -5,7 +5,7 @@ using UnityEngine.U2D;
 /// On a phone held upright whole number scaling can leave the picture much narrower than the screen.
 /// Only then (less than MinWidthShare of the width) the picture is scaled by whole numbers and the last
 /// step stretched without smoothing. Such a stretch makes some pixels a little wider than others, which
-/// makes text look uneven, so on most phones (whole numbers fill 85% or more) the picture stays at whole
+/// makes text look uneven, so on almost every phone (whole numbers fill 70% or more) the picture stays at whole
 /// numbers and every pixel, and every letter, stays sharp. Held sideways (or on a computer) nothing changes.
 /// The touch controls add this to the camera by themselves.
 /// </summary>
@@ -27,7 +27,7 @@ public class PortraitFill : MonoBehaviour
     }
 
     // Below this share of the screen's width the picture is stretched to fill it.
-    public const float MinWidthShare = 0.8f;
+    public const float MinWidthShare = 0.7f;
     public const int PictureWidth = 256;
 
     /// <summary>

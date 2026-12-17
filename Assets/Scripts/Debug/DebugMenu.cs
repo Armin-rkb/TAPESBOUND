@@ -567,7 +567,10 @@ public class DebugMenu : MonoBehaviour
 
         font.material.SetPass(0);
         GL.PushMatrix();
-        GL.LoadPixelMatrix();
+        // The whole screen, in GUI pixels (y down). During OnGUI the viewport can still be the camera's
+        // picture, which squeezed and moved the letters.
+        GL.Viewport(new Rect(0f, 0f, Screen.width, Screen.height));
+        GL.LoadPixelMatrix(0f, Screen.width, Screen.height, 0f);
         GL.Begin(GL.QUADS);
         GL.Color(a_color);
         foreach (char character in a_text)
@@ -582,9 +585,8 @@ public class DebugMenu : MonoBehaviour
                 break;
             }
             float glyphRight = pen + glyph.maxX * a_scale;
-            // GL counts up from the bottom of the screen, the GUI down from the top.
-            float top = Screen.height - (baseline - glyph.maxY * a_scale);
-            float bottom = Screen.height - (baseline - glyph.minY * a_scale);
+            float top = baseline - glyph.maxY * a_scale;
+            float bottom = baseline - glyph.minY * a_scale;
             GL.TexCoord(glyph.uvTopLeft);
             GL.Vertex3(left, top, 0f);
             GL.TexCoord(glyph.uvTopRight);

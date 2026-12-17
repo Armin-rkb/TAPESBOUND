@@ -58,6 +58,7 @@ public class Act1HouseTests
     {
         Assert.IsFalse(PortraitFill.ShouldFill(1170, 2532, true, true), "4x fills 88% of an iPhone held upright: stays sharp.");
         Assert.IsFalse(PortraitFill.ShouldFill(1080, 2400, true, true), "4x fills 95% of a 1080 px phone.");
+        Assert.IsFalse(PortraitFill.ShouldFill(720, 1560, true, true), "2x fills 71% of a 360 point phone at 2x: stays sharp.");
         Assert.IsTrue(PortraitFill.ShouldFill(750, 1334, true, true), "2x would fill only 68%: stretched.");
         Assert.IsFalse(PortraitFill.ShouldFill(2532, 1170, true, true), "Held sideways the picture keeps whole number scaling.");
         Assert.IsFalse(PortraitFill.ShouldFill(1170, 2532, false, true), "Only when the picture is cropped on both sides.");

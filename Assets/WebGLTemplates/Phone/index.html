@@ -51,11 +51,21 @@
       // Sharp on every screen: the canvas holds a whole number of device pixels and its CSS size is exactly
       // that many device pixels, so the browser never stretches (and smooths) the picture. Also with
       // fractional pixel ratios (1.25, 1.5, 2.625...), browser zoom, resizing and turning the phone.
+      // The browser lays out in 1/64 CSS pixels: with a ratio like 2.625 not every device pixel count has an
+      // exact CSS size, take the nearest smaller one that has (at most a few device pixels less).
+      function exactPixels(cssSize, ratio) {
+        var pixels = Math.max(1, Math.floor(cssSize * ratio + 0.01));
+        for (var i = 0; i < 64 && pixels - i > 1; i++) {
+          var units = (pixels - i) / ratio * 64;
+          if (Math.abs(units - Math.round(units)) < 0.0001) return pixels - i;
+        }
+        return pixels;
+      }
       function fitCanvas() {
         var ratio = window.devicePixelRatio || 1;
         var rect = frame.getBoundingClientRect();
-        var width = Math.max(1, Math.floor(rect.width * ratio + 0.01));
-        var height = Math.max(1, Math.floor(rect.height * ratio + 0.01));
+        var width = exactPixels(rect.width, ratio);
+        var height = exactPixels(rect.height, ratio);
         if (canvas.width !== width) canvas.width = width;
         if (canvas.height !== height) canvas.height = height;
         var cssWidth = (width / ratio) + "px";
