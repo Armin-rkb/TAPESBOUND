@@ -190,6 +190,17 @@ public class ActSelectTests
     }
 
     [Test]
+    public void Options_StayInOneRow_AndFitTheBox()
+    {
+        for (int count = 1; count <= DialogueOptions.MaxOptions; count++)
+        {
+            Vector2 last = DialogueManager.OptionSlot(count - 1, count);
+            Assert.LessOrEqual(last.x + last.y / 2f, 200f, count + " options fit the 200 wide options area.");
+        }
+        Assert.AreEqual(DialogueManager.OptionSlot(1, 3).x - DialogueManager.OptionSlot(0, 3).x, 62f, 0.01f);
+    }
+
+    [Test]
     public void Camera_SnapsToWholePixels()
     {
         Vector3 snapped = PixelSnapCamera.Snap(new Vector3(1.01f, -2.49f, -10f), 32f);

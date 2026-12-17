@@ -140,7 +140,8 @@ public class TrainChapterDirector : MonoBehaviour
         if (Application.platform == RuntimePlatform.WebGLPlayer && !fromActSelect)
         {
             tapToStart.SetActive(true);
-            yield return new WaitUntil(() => Input.GetMouseButtonDown(0) || Input.touchCount > 0 || Input.anyKeyDown);
+            // Not while the debug menu is open: its taps are for the menu.
+            yield return new WaitUntil(() => !DebugMenu.IsOpen && (Input.GetMouseButtonDown(0) || IsTouchStarting() || Input.anyKeyDown));
             tapToStart.SetActive(false);
             GameAudio.Play(GameSound.Confirm);
         }
@@ -175,6 +176,18 @@ public class TrainChapterDirector : MonoBehaviour
         }
 
         yield return PlayCompartment();
+    }
+
+    private static bool IsTouchStarting()
+    {
+        for (int i = 0; i < Input.touchCount; i++)
+        {
+            if (Input.GetTouch(i).phase == TouchPhase.Began)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private IEnumerator PlayPan(PanShot a_shot)

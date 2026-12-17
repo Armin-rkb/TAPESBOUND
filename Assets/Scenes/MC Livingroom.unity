@@ -4826,8 +4826,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f9ac2b5589f90b44ab2848fbafa6a49a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  startingQuests:
-  - {fileID: 11400000, guid: cf068a92ebfe0f34e82ff9bd64a764ca, type: 2}
+  startingQuests: []
   announceInDialogue: 1
   createQuestUI: 1
 --- !u!1 &1272015118
