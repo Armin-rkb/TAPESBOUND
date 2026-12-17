@@ -59,12 +59,12 @@ public class TextSharpnessTests
             text.font = AssetDatabase.LoadAssetAtPath<Font>(FontPath);
             text.fontSize = 16;
             text.text = "Click or tap to start";
-            PixelSnapText snap = textObject.AddComponent<PixelSnapText>();
+            textObject.AddComponent<PixelSnapText>();
 
             UnityEngine.UI.VertexHelper vertices = new UnityEngine.UI.VertexHelper();
             vertices.AddVert(new Vector3(-20.5f, 3.25f, 0f), Color.white, Vector2.zero);
             vertices.AddVert(new Vector3(-10.5f, 3.25f, 0f), Color.white, Vector2.zero);
-            snap.ModifyMesh(vertices);
+            PixelSnapText.Snap(vertices, textObject.transform, canvasRect);
             UIVertex first = default;
             vertices.PopulateUIVertex(ref first, 0);
             UIVertex second = default;

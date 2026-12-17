@@ -32,7 +32,20 @@ public class PixelSnapText : BaseMeshEffect
         {
             return;
         }
-        RectTransform rootRect = root.transform as RectTransform;
+        Snap(a_vertices, transform, root.transform as RectTransform);
+    }
+
+    /// <summary>
+    /// Move the vertices of a text (a_text's local space) so the first lands on a whole pixel of a_canvas.
+    /// </summary>
+    public static void Snap(VertexHelper a_vertices, Transform a_text, RectTransform a_canvas)
+    {
+        if (a_vertices.currentVertCount == 0 || a_canvas == null)
+        {
+            return;
+        }
+        RectTransform rootRect = a_canvas;
+        Transform transform = a_text;
 
         UIVertex vertex = default;
         a_vertices.PopulateUIVertex(ref vertex, 0);
