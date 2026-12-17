@@ -394,6 +394,51 @@ public class SaveGameRunner : MonoBehaviour
     }
 
     /// <summary>
+    /// For testing a web build: start at a debug checkpoint by its number (from 0) or the start of its title.
+    /// unityInstance.SendMessage("Save Game", "JumpToCheckpoint", "Act 1: the Banana")
+    /// </summary>
+    public void JumpToCheckpoint(string a_checkpoint)
+    {
+        ActList checkpoints = ActList.LoadCheckpoints();
+        if (checkpoints == null)
+        {
+            return;
+        }
+        ActList.Act found = int.TryParse(a_checkpoint, out int index) && index >= 0 && index < checkpoints.acts.Count
+            ? checkpoints.acts[index]
+            : checkpoints.acts.Find(a_act => a_act.title.StartsWith(a_checkpoint, System.StringComparison.OrdinalIgnoreCase));
+        if (found != null)
+        {
+            ActSelect.Begin(found);
+        }
+    }
+
+    /// <summary>
+    /// For testing a web build: set a story flag, "!flag" clears it.
+    /// unityInstance.SendMessage("Save Game", "SetFlag", "banana_blessed")
+    /// </summary>
+    public void SetFlag(string a_flag)
+    {
+        if (a_flag.StartsWith("!"))
+        {
+            GameFlags.Clear(a_flag.Substring(1));
+        }
+        else
+        {
+            GameFlags.Set(a_flag);
+        }
+    }
+
+    /// <summary>
+    /// For testing a web build: logs the sprite of every character, frame by frame, for a few seconds.
+    /// unityInstance.SendMessage("Save Game", "TraceSprites", "3")
+    /// </summary>
+    public void TraceSprites(string a_seconds)
+    {
+        SpriteTrace.Begin(float.TryParse(a_seconds, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float seconds) ? seconds : 3f);
+    }
+
+    /// <summary>
     /// For testing a web build: logs the scene and where the player stands to the browser console.
     /// unityInstance.SendMessage("Save Game", "LogPlayer")
     /// </summary>
