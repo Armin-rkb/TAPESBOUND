@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
@@ -82,6 +82,29 @@ public class QuestSystemTests
 
         QuestManager.AdvanceObjective(quest, "npc_b");
         Assert.AreEqual(QuestState.Completed, QuestManager.GetState(quest), "Completes by itself without turn in.");
+    }
+
+    [Test]
+    public void QuestStartedQuietly_ThatIsAlreadyDone_CompletesWithoutAMessage()
+    {
+        // A debug checkpoint after the Banana starts "Pray to Banana" with its flag already set.
+        Quest quest = CreateQuest(false, new QuestObjective { type = QuestObjectiveType.Flag, target = "banana_blessed" });
+        GameFlags.Set("banana_blessed");
+
+        List<string> messages = new List<string>();
+        Application.LogCallback capture = (a_message, a_stack, a_type) => messages.Add(a_message);
+        Application.logMessageReceived += capture;
+        try
+        {
+            QuestManager.StartQuest(quest, false);
+        }
+        finally
+        {
+            Application.logMessageReceived -= capture;
+        }
+
+        Assert.AreEqual(QuestState.Completed, QuestManager.GetState(quest));
+        Assert.IsFalse(messages.Exists(a_message => a_message.Contains("omplete")), string.Join("\n", messages));
     }
 
     [Test]

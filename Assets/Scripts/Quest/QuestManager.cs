@@ -410,7 +410,8 @@ public class QuestManager : MonoBehaviour
         {
             if (!a_progress.Quest.RequiresTurnIn)
             {
-                CompleteQuest(a_progress.Quest);
+                // Quietly when the quest itself was started quietly (a checkpoint or a save putting it back).
+                CompleteQuest(a_progress.Quest, !a_silent);
                 return;
             }
 
