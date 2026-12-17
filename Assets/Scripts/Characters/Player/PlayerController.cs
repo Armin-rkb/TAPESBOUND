@@ -98,7 +98,12 @@ public class PlayerController : MonoBehaviour
     private PlayerOutfit previousOutfit = PlayerOutfit.Default;
 
     private readonly string outfitAnimationParam = "Outfit";
-    private readonly string outfitChangedAnimationParam = "OutfitChanged";
+
+    // The animator states of each set of clothes. Outfits without their own clips wear the normal ones.
+    private static readonly int idleState = Animator.StringToHash("Idle");
+    private static readonly int walkState = Animator.StringToHash("Walk");
+    private static readonly int pajamaIdleState = Animator.StringToHash("Idle Pajama");
+    private static readonly int pajamaWalkState = Animator.StringToHash("Walk Pajama");
 
     // Free to walk around (no dialogue, menu, cutscene or scene loading).
     public bool CanMove => currentPlayerState == PlayerState.normal && playerMovement != null && playerMovement.enabled;
@@ -110,7 +115,74 @@ public class PlayerController : MonoBehaviour
         {
             currentOutfit = carriedOutfit.Value;
         }
-        ChangeOutfit(currentOutfit);
+        // The animator is switched off during talks and cutscenes. Switched back on it would start over in
+        // its first state with its parameters reset, and show the normal clothes for a moment.
+        animator.keepAnimatorStateOnDisable = true;
+        // In the right clothes before the first frame is drawn.
+        previousOutfit = currentOutfit;
+        ApplyOutfit();
+    }
+
+    // After the animator ran: never draw a frame in the wrong clothes, whatever put it there
+    // (a scene load, Continue, a cutscene switching the animator back on, a debug jump).
+    private void KeepOutfit()
+    {
+        if (animator == null || !animator.isActiveAndEnabled || animator.runtimeAnimatorController == null)
+        {
+            return;
+        }
+        if (previousOutfit != currentOutfit)
+        {
+            previousOutfit = currentOutfit;
+            ApplyOutfit();
+            return;
+        }
+
+        AnimatorStateInfo state = animator.GetCurrentAnimatorStateInfo(0);
+        bool isRight = IsStateOfOutfit(state.shortNameHash, currentOutfit);
+        if (isRight && animator.IsInTransition(0))
+        {
+            isRight = IsStateOfOutfit(animator.GetNextAnimatorStateInfo(0).shortNameHash, currentOutfit);
+        }
+        if (!isRight)
+        {
+            ApplyOutfit();
+        }
+    }
+
+    /// <summary>
+    /// Whether an animator state (by its short name hash) belongs to a_outfit. Pure, for the tests.
+    /// </summary>
+    public static bool IsStateOfOutfit(int a_stateHash, PlayerOutfit a_outfit)
+    {
+        return a_stateHash == GetIdleState(a_outfit) || a_stateHash == GetWalkState(a_outfit);
+    }
+
+    public static int GetIdleState(PlayerOutfit a_outfit)
+    {
+        return a_outfit == PlayerOutfit.Pajama ? pajamaIdleState : idleState;
+    }
+
+    public static int GetWalkState(PlayerOutfit a_outfit)
+    {
+        return a_outfit == PlayerOutfit.Pajama ? pajamaWalkState : walkState;
+    }
+
+    // Put the animator straight into the idle or walk of the current clothes and show that pose now.
+    private void ApplyOutfit()
+    {
+        if (animator == null || animator.runtimeAnimatorController == null || !animator.isActiveAndEnabled)
+        {
+            return;
+        }
+        if (!animator.isInitialized)
+        {
+            animator.Rebind();
+        }
+        animator.SetInteger(outfitAnimationParam, (int)currentOutfit);
+        bool isWalking = animator.GetBool("IsWalking");
+        animator.Play(isWalking ? GetWalkState(currentOutfit) : GetIdleState(currentOutfit), 0, 0f);
+        animator.Update(0f);
     }
 
     private void Update()
@@ -119,12 +191,6 @@ public class PlayerController : MonoBehaviour
         if (DebugMenu.IsOpen)
         {
             return;
-        }
-
-        // The animator is off while talking, the new clothes show once it runs again.
-        if (animator.isActiveAndEnabled)
-        {
-            ChangeOutfit(currentOutfit);
         }
 
         switch (currentPlayerState)
@@ -196,18 +262,6 @@ public class PlayerController : MonoBehaviour
                 break;
             }
         }
-    }
-
-    private void ChangeOutfit(PlayerOutfit newOutfit)
-    {
-        if (previousOutfit == newOutfit)
-            return;
-        
-        previousOutfit = currentOutfit;
-        currentOutfit = newOutfit;
-        animator.SetInteger(outfitAnimationParam, (int)currentOutfit);
-        // The animator uses up the trigger when it switches clothes (resetting it right away cancelled it).
-        animator.SetTrigger(outfitChangedAnimationParam);
     }
 
     // Not every scene has a menu (the train chapter doesn't).
@@ -288,6 +342,8 @@ public class PlayerController : MonoBehaviour
     // made A pick the first option. While a menu or a choice is open the last selection comes back.
     private void LateUpdate()
     {
+        KeepOutfit();
+
         bool isChoosing = currentPlayerState == PlayerState.menu || (currentPlayerState == PlayerState.dialogue && DialogueManager.instance != null && DialogueManager.instance.IsShowingOptions);
         if (!isChoosing || EventSystem.current == null)
         {

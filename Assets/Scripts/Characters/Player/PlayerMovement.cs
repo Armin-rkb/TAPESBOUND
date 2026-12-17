@@ -24,9 +24,11 @@ public class PlayerMovement : MonoBehaviour
 
     void Update()
     {
+        // Input first: animating with last frame's "walking" and this frame's empty input showed the walk
+        // clip at no direction (the up frame) for one frame every time the player stopped.
+        GetInput();
         FlipAnimation();
         Animate();
-        GetInput();
         PlayFootsteps();
     }
 
