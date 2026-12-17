@@ -35,7 +35,7 @@
   </head>
   <body>
     <canvas id="unity-canvas" tabindex="-1"></canvas>
-    <div id="build">e5ada9f 2026-12-17</div>
+    <div id="build">f4e2b15 2026-12-17</div>
     <div id="loading">
       <div>TAPESBOUND</div>
       <div id="bar"><div id="fill"></div></div>
@@ -50,9 +50,9 @@
       // Every device pixel counts: the picture is scaled up by whole numbers only.
       var config = {
         arguments: [],
-        dataUrl: "Build/6463c861db2a01d59b2295ec77286825.data.unityweb",
-        frameworkUrl: "Build/f16ea5014bec52309c80af26978c3c1c.framework.js.unityweb",
-        codeUrl: "Build/20b5fdbb1e7e1a6502a5a461eff68f94.wasm.unityweb",
+        dataUrl: "Build/8ad7a2cd2a8f54e13da9c46814003f3e.data.unityweb",
+        frameworkUrl: "Build/7fcec1e2907f66c5431366e0f182609a.framework.js.unityweb",
+        codeUrl: "Build/941ec181084907f1fe7404d369e77fb9.wasm.unityweb",
         streamingAssetsUrl: "StreamingAssets",
         companyName: "DefaultCompany",
         productName: "TAPESBOUND",
@@ -74,7 +74,7 @@
       document.addEventListener("gesturestart", function (event) { event.preventDefault(); });
 
       var script = document.createElement("script");
-      script.src = "Build/22d06e6f9656c1c454d73525721625f0.loader.js";
+      script.src = "Build/ce2e7e252b8f1f65a93ce9395ab39065.loader.js";
       script.onload = function () {
         createUnityInstance(canvas, config, function (progress) {
           fill.style.width = (100 * progress) + "%";
