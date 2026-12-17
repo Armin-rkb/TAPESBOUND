@@ -18,8 +18,10 @@ public class DialogueOptions : DialogueEvent
         public UnityEvent buttonEvent;
     }
 
-    private const int MAX_SIZE = 2;
-    public Options[] optionsInfo = new Options[MAX_SIZE];
+    // The text box has room for four: two rows of two.
+    public const int MaxOptions = 4;
+    private const int MAX_SIZE = MaxOptions;
+    public Options[] optionsInfo = new Options[2];
 
     private void OnValidate()
     {

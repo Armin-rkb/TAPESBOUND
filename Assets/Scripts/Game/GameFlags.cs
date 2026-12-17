@@ -45,4 +45,24 @@ public static class GameFlags
     {
         Set(a_flag, false);
     }
+
+    /// <summary>
+    /// Replace every flag at once, e.g. when loading a saved game. Doesn't fire onFlagChanged.
+    /// </summary>
+    public static void Restore(IEnumerable<string> a_flags)
+    {
+        flags.Clear();
+        if (a_flags == null)
+        {
+            return;
+        }
+
+        foreach (string flag in a_flags)
+        {
+            if (!string.IsNullOrEmpty(flag))
+            {
+                flags.Add(flag);
+            }
+        }
+    }
 }

@@ -10,7 +10,12 @@ public class PlayerMovement : MonoBehaviour
     private Vector2 lastDirection;
     private float stepTimer = 0f;
 
-    public float MovementSpeed => movementSpeed;
+    public float MovementSpeed => movementSpeed * SpeedMultiplier;
+
+    /// <summary>
+    /// Walk faster for testing (debug menu). 1 is normal.
+    /// </summary>
+    public static float SpeedMultiplier = 1f;
 
     public delegate void OnPlayerMove();
     public static event OnPlayerMove onPlayerMove;
@@ -19,9 +24,11 @@ public class PlayerMovement : MonoBehaviour
 
     void Update()
     {
+        // Input first: animating with last frame's "walking" and this frame's empty input showed the walk
+        // clip at no direction (the up frame) for one frame every time the player stopped.
+        GetInput();
         FlipAnimation();
         Animate();
-        GetInput();
         PlayFootsteps();
     }
 
@@ -61,7 +68,7 @@ public class PlayerMovement : MonoBehaviour
 
     private void Move()
     {
-        Vector2 velocity = playerController.playerInput.movementDirection * movementSpeed;
+        Vector2 velocity = playerController.playerInput.movementDirection * movementSpeed * SpeedMultiplier;
         playerController.rb.linearVelocity = PartyManager.KeepOnScreen(transform, playerController.rb.position, velocity, Time.fixedDeltaTime);
         onPlayerMove?.Invoke();
     }

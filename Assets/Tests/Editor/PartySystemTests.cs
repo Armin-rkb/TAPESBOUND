@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
@@ -213,6 +213,104 @@ public class PartySystemTests
         Assert.IsFalse(follower.IsReturning);
         Assert.AreEqual(Vector3.zero, follower.transform.position);
     }
+
+    [Test]
+    public void FollowerKeepsWalkingOnFramesTheLeaderDidNotMove()
+    {
+        // The leader moves with the physics steps (50 a second): at 60 frames a second or more some frames
+        // have no step. The walk must not stop (and restart at its first frame) on those frames.
+        float stillTime = 1f;
+        Assert.IsFalse(Follower.UpdateWalking(false, 1f / 60f, ref stillTime, 0.1f), "Standing still at the start.");
+        Assert.IsTrue(Follower.UpdateWalking(true, 1f / 60f, ref stillTime, 0.1f));
+        Assert.IsTrue(Follower.UpdateWalking(false, 1f / 144f, ref stillTime, 0.1f), "One frame without a step.");
+        Assert.IsTrue(Follower.UpdateWalking(false, 1f / 144f, ref stillTime, 0.1f), "Two frames without a step.");
+        Assert.IsTrue(Follower.UpdateWalking(true, 1f / 144f, ref stillTime, 0.1f));
+
+        for (int i = 0; i < 10; i++)
+        {
+            Follower.UpdateWalking(false, 1f / 60f, ref stillTime, 0.1f);
+        }
+        Assert.IsFalse(Follower.UpdateWalking(false, 1f / 60f, ref stillTime, 0.1f), "Stops once the leader stopped.");
+    }
+
+    [Test]
+    public void FollowerFacesOneOfEightDirections()
+    {
+        Assert.AreEqual(new Vector2(0f, 1f), Follower.SnapDirection(new Vector2(0.01f, 1f)), "Walking up with a tiny wobble faces straight up.");
+        Assert.AreEqual(new Vector2(0f, 1f), Follower.SnapDirection(new Vector2(-0.01f, 1f)));
+        Assert.AreEqual(new Vector2(1f, 0f), Follower.SnapDirection(new Vector2(3f, 0.2f)));
+        Assert.AreEqual(new Vector2(-1f, 0f), Follower.SnapDirection(new Vector2(-1f, 0f)));
+        Vector2 diagonal = Follower.SnapDirection(new Vector2(-1f, -0.9f));
+        Assert.Less(diagonal.x, 0f);
+        Assert.Less(diagonal.y, 0f);
+        Assert.AreEqual(1f, diagonal.magnitude, 0.001f);
+    }
+
+#if UNITY_EDITOR
+    [Test]
+    public void MexicanBathroomKidHasAWalkCycleInEveryDirection()
+    {
+        foreach (string direction in new[] { "Down", "Up", "Left", "DownLeft", "UpLeft" })
+        {
+            AnimationClip walk = UnityEditor.AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/Animations/MBK/Walk/MBK_Walk_" + direction + ".anim");
+            AnimationClip idle = UnityEditor.AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/Animations/MBK/Idle/MBK_Idle_" + direction + ".anim");
+            Assert.IsNotNull(walk, direction);
+            Assert.IsNotNull(idle, direction);
+            Assert.IsTrue(walk.isLooping, direction + " walk loops");
+
+            List<Sprite> walkFrames = SpritesOf(walk);
+            List<Sprite> distinct = new List<Sprite>();
+            foreach (Sprite frame in walkFrames)
+            {
+                if (frame != null && !distinct.Contains(frame))
+                {
+                    distinct.Add(frame);
+                }
+            }
+            Assert.AreEqual(2, distinct.Count, direction + " walk shows two different frames");
+            Assert.AreNotEqual(Pixels(distinct[0]), Pixels(distinct[1]), direction + " walk frames are drawn differently");
+            Assert.AreEqual(walkFrames[0], SpritesOf(idle)[0], direction + " idle is the first walk frame");
+            foreach (Sprite frame in distinct)
+            {
+                StringAssert.Contains(direction + "_", frame.name, "Frame of the right direction");
+                Assert.AreEqual(new Vector2(0.5f, 0.5f), new Vector2(frame.pivot.x / frame.rect.width, frame.pivot.y / frame.rect.height), "Same pivot for every frame");
+            }
+        }
+    }
+
+    private static List<Sprite> SpritesOf(AnimationClip a_clip)
+    {
+        List<Sprite> sprites = new List<Sprite>();
+        foreach (UnityEditor.EditorCurveBinding binding in UnityEditor.AnimationUtility.GetObjectReferenceCurveBindings(a_clip))
+        {
+            foreach (UnityEditor.ObjectReferenceKeyframe key in UnityEditor.AnimationUtility.GetObjectReferenceCurve(a_clip, binding))
+            {
+                sprites.Add(key.value as Sprite);
+            }
+        }
+        return sprites;
+    }
+
+    private static string Pixels(Sprite a_sprite)
+    {
+        string path = UnityEditor.AssetDatabase.GetAssetPath(a_sprite);
+        Texture2D texture = new Texture2D(2, 2);
+        texture.LoadImage(System.IO.File.ReadAllBytes(path));
+        Rect rect = a_sprite.rect;
+        Color32[] pixels = texture.GetPixels32();
+        System.Text.StringBuilder builder = new System.Text.StringBuilder();
+        for (int y = (int)rect.y; y < (int)rect.yMax; y++)
+        {
+            for (int x = (int)rect.x; x < (int)rect.xMax; x++)
+            {
+                Color32 pixel = pixels[y * texture.width + x];
+                builder.Append(pixel.a == 0 ? "." : pixel.r.ToString("x2") + pixel.g.ToString("x2") + pixel.b.ToString("x2"));
+            }
+        }
+        Object.DestroyImmediate(texture);
+        return builder.ToString();
+    }
+#endif
 
     private T Track<T>(T a_object) where T : Object
     {

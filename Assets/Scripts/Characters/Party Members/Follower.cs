@@ -15,6 +15,10 @@ public class Follower : MonoBehaviour
     [Tooltip("Speed when walking back into line after the other player stops playing.")]
     [SerializeField] private float catchUpSpeed = 5f;
 
+    [Tooltip("Keeps walking this long after the last step. The leader moves with the physics steps, so some frames "
+             + "it does not move at all; without this the walk restarted on those frames and never got past its first frame.")]
+    [SerializeField] private float stopDelay = 0.1f;
+
     // What the co-op player can talk to or check right now.
     [HideInInspector] public IInteractable currentInteractable = null;
 
@@ -32,6 +36,7 @@ public class Follower : MonoBehaviour
     private Vector2 moveInput;
     private Vector2 facing = Vector2.down;
     private float stepTimer = 0f;
+    private float stillTime = 1f;
 
     private const string HorizontalParam = "Horizontal";
     private const string VerticalParam = "Vertical";
@@ -50,6 +55,12 @@ public class Follower : MonoBehaviour
         spriteRenderer = GetComponent<SpriteRenderer>();
         animator = GetComponent<Animator>();
         SetCharacter(characterProfile);
+    }
+
+    // Standing the right way from the first frame (the animator's empty direction is the back view).
+    private void Start()
+    {
+        UpdateAnimation(Vector2.zero);
     }
 
     public void SetCharacter(CharacterProfile a_character)
@@ -114,10 +125,10 @@ public class Follower : MonoBehaviour
         }
 
         Vector2 delta = next - current;
-        isWalking = delta.sqrMagnitude > 0.000001f;
-        if (isWalking)
+        isWalking = UpdateWalking(delta.sqrMagnitude > 0.000001f, a_deltaTime, ref stillTime, stopDelay);
+        if (delta.sqrMagnitude > 0.000001f)
         {
-            facing = delta.normalized;
+            facing = SnapDirection(delta);
         }
 
         SetPosition(next);
@@ -166,7 +177,7 @@ public class Follower : MonoBehaviour
         isWalking = moveInput != Vector2.zero;
         if (isWalking)
         {
-            facing = moveInput;
+            facing = SnapDirection(moveInput);
         }
 
         // Only someone playing this character, a whole line of footsteps gets noisy.
@@ -213,6 +224,32 @@ public class Follower : MonoBehaviour
                 bodyCollider.offset = a_shape != null ? a_shape.offset : new Vector2(0f, -0.24f);
             }
         }
+    }
+
+    /// <summary>
+    /// Whether a character still counts as walking: a_moved this frame, or moved less than a_stopDelay ago.
+    /// a_stillTime counts the time since the last move.
+    /// </summary>
+    public static bool UpdateWalking(bool a_moved, float a_deltaTime, ref float a_stillTime, float a_stopDelay)
+    {
+        a_stillTime = a_moved ? 0f : a_stillTime + a_deltaTime;
+        return a_stillTime <= a_stopDelay;
+    }
+
+    /// <summary>
+    /// a_direction as one of the eight directions the sprites have, so a path that wobbles a little
+    /// does not flip the character from side to side or between two walks.
+    /// </summary>
+    public static Vector2 SnapDirection(Vector2 a_direction)
+    {
+        if (a_direction == Vector2.zero)
+        {
+            return Vector2.down;
+        }
+        float angle = Mathf.Round(Mathf.Atan2(a_direction.y, a_direction.x) / (Mathf.PI / 4f)) * (Mathf.PI / 4f);
+        Vector2 snapped = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+        // Exact zeros, so "facing right" is never a tiny bit left.
+        return new Vector2(Mathf.Abs(snapped.x) < 0.001f ? 0f : snapped.x, Mathf.Abs(snapped.y) < 0.001f ? 0f : snapped.y);
     }
 
     private void SetPosition(Vector2 a_position)

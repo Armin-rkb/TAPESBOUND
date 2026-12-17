@@ -88,9 +88,22 @@ public class TrainChapterDirector : MonoBehaviour
     [SerializeField] private Sprite endingLogo = null;
     [SerializeField] private float endingLogoScale = 0.72f;
     [SerializeField] private Sprite chapterCard = null;
+    [Tooltip("Loads after the chapter card, where the story goes on.")]
+    [SerializeField] private string nextScene = "MC Bedroom";
 
     private ScreenFader Fader => ScreenFader.instance;
     private RoomCamera Cam => RoomCamera.instance;
+
+    // The prologue isn't saved, the first save is made when the next scene loads.
+    private void Awake()
+    {
+        SaveGame.AutosaveBlocked = true;
+    }
+
+    private void OnDestroy()
+    {
+        SaveGame.AutosaveBlocked = false;
+    }
 
     private void Start()
     {
@@ -122,12 +135,25 @@ public class TrainChapterDirector : MonoBehaviour
         mbk.gameObject.SetActive(false);
         Fader.SetBlack(true);
 
-        if (Application.platform == RuntimePlatform.WebGLPlayer)
+        // Started from the act select: straight into the opening.
+        bool fromActSelect = ActSelect.ConsumeJustStarted(gameObject.scene.name);
+        if (Application.platform == RuntimePlatform.WebGLPlayer && !fromActSelect)
         {
             tapToStart.SetActive(true);
-            yield return new WaitUntil(() => Input.GetMouseButtonDown(0) || Input.touchCount > 0 || Input.anyKeyDown);
+            // Not while the debug menu is open: its taps are for the menu.
+            yield return new WaitUntil(() => !DebugMenu.IsOpen && (Input.GetMouseButtonDown(0) || IsTouchStarting() || Input.anyKeyDown));
             tapToStart.SetActive(false);
             GameAudio.Play(GameSound.Confirm);
+        }
+
+        // Continue / New game / Acts.
+        if (!fromActSelect)
+        {
+            yield return ContinuePrompt.Ask();
+            if (ContinuePrompt.IsLoadingSave)
+            {
+                yield break;
+            }
         }
 
         trainTracks.volume = 0f;
@@ -150,6 +176,18 @@ public class TrainChapterDirector : MonoBehaviour
         }
 
         yield return PlayCompartment();
+    }
+
+    private static bool IsTouchStarting()
+    {
+        for (int i = 0; i < Input.touchCount; i++)
+        {
+            if (Input.GetTouch(i).phase == TouchPhase.Began)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private IEnumerator PlayPan(PanShot a_shot)
@@ -263,6 +301,13 @@ public class TrainChapterDirector : MonoBehaviour
         ambience.Play();
         StartCoroutine(FadeVolume(ambience, ambienceVolume, fadeTime * 3f));
         yield return Fader.ShowPicture(chapterCard, fadeTime * 2f, cardHold * 2f);
+
+        if (!string.IsNullOrEmpty(nextScene))
+        {
+            StartCoroutine(FadeVolume(ambience, 0f, fadeTime));
+            yield return new WaitForSeconds(fadeTime);
+            LevelLoader.Load(nextScene);
+        }
     }
 
     private void SlamDoor()

@@ -53,6 +53,45 @@ public class EventBehaviour : ScriptableObject
         GameFlags.Clear(a_flag);
     }
 
+    /// <summary>
+    /// After the conversation: fade to black, set the flag and fade back in.
+    /// </summary>
+    public void FadeOutAndIn(string a_flagWhileBlack)
+    {
+        ScreenFader.FadeOutAndIn(a_flagWhileBlack);
+    }
+
+    /// <summary>
+    /// The menu's Acts entry: close the menu and ask which act to go to.
+    /// </summary>
+    public void ChooseAct()
+    {
+        PlayerController player = Object.FindAnyObjectByType<PlayerController>();
+        if (player != null)
+        {
+            player.CloseMenuIfOpen();
+        }
+        ActSelect.Ask();
+    }
+
+    /// <summary>
+    /// Go to another scene with the area transition, e.g. from the elevator: "Studio Floor 6|FromElevator"
+    /// (the part after | is the SceneArrival). Waits until the text box has closed.
+    /// </summary>
+    public void GoToScene(string a_sceneAndArrival)
+    {
+        string[] parts = (a_sceneAndArrival ?? "").Split('|');
+        ScreenTransition.LoadSceneAfterDialogue(parts[0], parts.Length > 1 ? parts[1] : null);
+    }
+
+    /// <summary>
+    /// The end of the demo: after the text box closes, the "To be continued" card, then the first screen.
+    /// </summary>
+    public void EndDemo()
+    {
+        ScreenTransition.EndDemo();
+    }
+
     public void GiveMoney(int a_amount)
     {
         DialogueCommand.GiveMoney(a_amount, false);

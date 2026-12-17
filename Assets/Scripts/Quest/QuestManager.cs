@@ -172,6 +172,19 @@ public class QuestManager : MonoBehaviour
         GameFlags.onFlagChanged += HandleFlagChanged;
     }
 
+    /// <summary>
+    /// Forget a quest as if it was never started (for testing, see the debug menu).
+    /// </summary>
+    public static void Forget(Quest a_quest)
+    {
+        if (a_quest != null && questLookup.TryGetValue(a_quest, out QuestProgress progress))
+        {
+            questLookup.Remove(a_quest);
+            questLog.Remove(progress);
+            onQuestUpdated?.Invoke(progress);
+        }
+    }
+
     public static QuestProgress GetProgress(Quest a_quest)
     {
         if (a_quest == null)
@@ -218,6 +231,36 @@ public class QuestManager : MonoBehaviour
         // You might already have what the quest asks for.
         Refresh(progress, false, !a_announce);
         return true;
+    }
+
+    /// <summary>
+    /// Put a quest back the way it was, e.g. when loading a saved game. No messages, sounds or rewards.
+    /// Call ResetAll first to start from an empty quest log.
+    /// </summary>
+    public static QuestProgress Restore(Quest a_quest, QuestState a_state, IList<int> a_objectiveProgress)
+    {
+        if (a_quest == null || a_state == QuestState.NotStarted)
+        {
+            return null;
+        }
+
+        ListenToGame();
+
+        QuestProgress progress = GetProgress(a_quest);
+        if (progress == null)
+        {
+            progress = new QuestProgress(a_quest);
+            questLookup.Add(a_quest, progress);
+            questLog.Add(progress);
+        }
+
+        progress.State = a_state;
+        for (int i = 0; i < a_quest.Objectives.Count; i++)
+        {
+            int value = a_objectiveProgress != null && i < a_objectiveProgress.Count ? a_objectiveProgress[i] : 0;
+            progress.SetProgress(i, value);
+        }
+        return progress;
     }
 
     /// <summary>
@@ -367,7 +410,8 @@ public class QuestManager : MonoBehaviour
         {
             if (!a_progress.Quest.RequiresTurnIn)
             {
-                CompleteQuest(a_progress.Quest);
+                // Quietly when the quest itself was started quietly (a checkpoint or a save putting it back).
+                CompleteQuest(a_progress.Quest, !a_silent);
                 return;
             }
 

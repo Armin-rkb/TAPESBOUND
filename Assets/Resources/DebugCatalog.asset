@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 830369d2145057d45bd8b0b89078589a, type: 3}
+  m_Name: DebugCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::DebugCatalog
+  buildLabel: e5ada9f+ 2026-12-17
+  flags:
+  - changed_clothes
+  - intro_seen:City
+  - intro_seen:MC Bathroom
+  - intro_seen:MC Bedroom
+  - intro_seen:MC Dad Room
+  - intro_seen:MC Livingroom
+  - intro_seen:Underwhere Train
+  - kid_intro_done
+  - used_toilet
+  scenes:
+  - scene: Underwhere Train
+    arrivals: []
+  - scene: MC Bedroom
+    arrivals:
+    - FromLivingroom
+  - scene: MC Livingroom
+    arrivals:
+    - FromBathroom
+    - FromBedroom
+    - FromCity
+    - FromDadRoom
+  - scene: MC Dad Room
+    arrivals:
+    - FromLivingroom
+  - scene: MC Bathroom
+    arrivals:
+    - FromLivingroom
+  - scene: City
+    arrivals:
+    - FromHouse

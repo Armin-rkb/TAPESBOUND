@@ -88,6 +88,12 @@ public class DialogueManager : MonoBehaviour
     private static readonly SystemMessages defaultMessages = new SystemMessages();
 
     public bool IsOpen => isOpen;
+
+    /// <summary>
+    /// Typing speed for testing (debug menu): 1 is normal, 0 shows every line at once.
+    /// </summary>
+    public static float TypingDelayMultiplier = 1f;
+    public bool IsShowingOptions => isShowingOptions;
     public static SystemMessages Messages => instance != null && instance.systemMessages != null ? instance.systemMessages : defaultMessages;
 
     // Static Events
@@ -278,6 +284,17 @@ public class DialogueManager : MonoBehaviour
 
         StartBuffer();
         ShowNextLine();
+    }
+
+    /// <summary>
+    /// Close the text box right away, skipping the lines left (debug menu). Their commands don't run.
+    /// </summary>
+    public void SkipConversation()
+    {
+        if (isOpen)
+        {
+            CloseDialogue();
+        }
     }
 
     public void CloseOptions()
@@ -483,7 +500,11 @@ public class DialogueManager : MonoBehaviour
                 visibleCharacters++;
             }
 
-            yield return new WaitForSeconds(dialogueDelay);
+            float delay = dialogueDelay * TypingDelayMultiplier;
+            if (delay > 0f)
+            {
+                yield return new WaitForSeconds(delay);
+            }
         }
 
         typingRoutine = null;
@@ -536,6 +557,7 @@ public class DialogueManager : MonoBehaviour
             }
 
             optionButtons[i].transform.GetChild(0).GetComponent<Text>().text = FormatText(a_options.optionsInfo[i].buttonName);
+            PlaceOption(optionButtons[i].transform as RectTransform, i, optionsAmount);
             int index = i;
             button.onClick.AddListener(() => ChooseOption(index));
         }
@@ -553,6 +575,29 @@ public class DialogueManager : MonoBehaviour
                 selectable.OnSelect(new BaseEventData(EventSystem.current));
             }
         }
+    }
+
+    /// <summary>
+    /// Where option a_index of a_count goes: all in one row under the question, closer together the
+    /// more there are (2: 86, 3: 62, 4: 46 apart), so none ever sits on the bottom edge of the box.
+    /// Returns the centre x from the left of the options area and the width of one option.
+    /// </summary>
+    public static Vector2 OptionSlot(int a_index, int a_count)
+    {
+        float spacing = a_count <= 2 ? 86f : a_count == 3 ? 62f : 46f;
+        return new Vector2(10f + spacing / 2f + a_index * spacing, spacing - 4f);
+    }
+
+    private static void PlaceOption(RectTransform a_button, int a_index, int a_count)
+    {
+        if (a_button == null)
+        {
+            return;
+        }
+        Vector2 slot = OptionSlot(a_index, a_count);
+        a_button.anchorMin = a_button.anchorMax = new Vector2(0f, 1f);
+        a_button.anchoredPosition = new Vector2(slot.x, -9f);
+        a_button.sizeDelta = new Vector2(slot.y, a_button.sizeDelta.y);
     }
 
     private int GetSelectedOptionIndex()

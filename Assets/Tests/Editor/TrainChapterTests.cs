@@ -1,4 +1,4 @@
-using NUnit.Framework;
+﻿using NUnit.Framework;
 using UnityEngine;
 
 public class TrainChapterTests
@@ -36,8 +36,14 @@ public class TrainChapterTests
     {
         // iPhone held upright: lots of room below the picture.
         Assert.AreEqual(3f, TouchControls.GetScale(1170f, 2532f, new Rect(73f, 818f, 1024f, 896f), 390f, 152f), 0.001f);
-        // iPad held sideways: the bars are narrow, so the controls shrink.
-        Assert.AreEqual(256f / 152f, TouchControls.GetScale(2048f, 1536f, new Rect(256f, 96f, 1536f, 1344f), 390f, 152f), 0.001f);
+        // iPad held sideways: the bars are narrow, so the controls shrink (to a whole number, 1.7 does not fit as 2).
+        Assert.AreEqual(1f, TouchControls.GetScale(2048f, 1536f, new Rect(256f, 96f, 1536f, 1344f), 390f, 152f), 0.001f);
+        // A phone 412 points wide at 2.625: 2.77 rounds to 3, which fits below the picture.
+        Assert.AreEqual(3f, TouchControls.GetScale(1081f, 2402f, new Rect(29f, 760f, 1024f, 896f), 390f, 152f), 0.001f);
+        // Whole numbers for the screen UI too.
+        Assert.AreEqual(3, PixelScale.Whole(1374f, 792f));
+        Assert.AreEqual(4, PixelScale.Whole(1081f, 2402f));
+        Assert.AreEqual(1, PixelScale.Whole(200f, 100f));
         // No bars at all: never smaller than one pixel per unit.
         Assert.AreEqual(1f, TouchControls.GetScale(768f, 672f, new Rect(0f, 0f, 768f, 672f), 390f, 152f), 0.001f);
     }

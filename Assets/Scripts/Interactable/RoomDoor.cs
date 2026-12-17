@@ -12,6 +12,7 @@ public class RoomDoor : MonoBehaviour
     [Tooltip("The background of the room behind this door, the camera stays inside it.")]
     [SerializeField] private SpriteRenderer arrivalRoom = null;
     [SerializeField] private AudioClip sound = null;
+    [Tooltip("Not used anymore: the ScreenTransition prefab in Resources sets the timing.")]
     [SerializeField] private float fadeTime = 0.3f;
 
     private void Reset()
@@ -31,12 +32,12 @@ public class RoomDoor : MonoBehaviour
     {
         a_player.EnterCutscene(null);
         GameAudio.Play(sound, GameSound.Door);
-        yield return ScreenFader.instance.FadeToBlack(fadeTime);
+        yield return ScreenTransition.Instance.Out();
 
         MovePlayer(a_player, arrival.position);
         RoomCamera.instance.SetRoom(arrivalRoom);
 
-        yield return ScreenFader.instance.FadeFromBlack(fadeTime);
+        yield return ScreenTransition.Instance.In();
         a_player.ExitCutscene(null);
     }
 

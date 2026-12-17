@@ -1,11 +1,14 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>
-/// Earthbound style quest windows: a tracker in the corner and a quest log (opened with the quest log key).
-/// Builds its own UI and copies the font and window sprite of the dialogue box, so it matches by default.
+/// The quest HUD: a quiet line with the current step in a corner (in the black bar above the picture when
+/// there is one), and a quest log on a paper note (opened with the quest log key or the ! button).
+/// The line shows at full strength for a few seconds when a quest starts or moves on, then dims.
+/// Builds its own UI and copies the font of the dialogue box.
 /// </summary>
 public class QuestUI : MonoBehaviour
 {
@@ -19,35 +22,60 @@ public class QuestUI : MonoBehaviour
     [SerializeField] private Color highlightColor = new Color(1f, 0.85f, 0.35f);
     [SerializeField] private Color doneColor = new Color(0.55f, 0.55f, 0.55f);
 
+    [Header("Tracker look")]
+    [Tooltip("Behind the tracker line, for reading it on any background.")]
+    [SerializeField] private Color trackerStripColor = new Color(0f, 0f, 0f, 0.55f);
+    [SerializeField] private Color trackerOutlineColor = new Color(0f, 0f, 0f, 0.9f);
+    [Tooltip("How visible the tracker stays after its few seconds at full strength (0 hides it).")]
+    [Range(0f, 1f)] [SerializeField] private float trackerDimAlpha = 0.45f;
+
+    [Header("Quest log look (a paper note)")]
+    [SerializeField] private Color paperColor = new Color(0.89f, 0.85f, 0.74f);
+    [SerializeField] private Color paperEdgeColor = new Color(0.36f, 0.27f, 0.2f);
+    [SerializeField] private Color paperLineColor = new Color(0.8f, 0.75f, 0.63f);
+    [SerializeField] private Color inkColor = new Color(0.27f, 0.2f, 0.16f);
+    [SerializeField] private Color inkHighlightColor = new Color(0.6f, 0.16f, 0.12f);
+    [SerializeField] private Color inkDoneColor = new Color(0.55f, 0.5f, 0.42f);
+
     [Header("Layout (canvas units)")]
     [SerializeField] private int sortingOrder = 10;
-    [SerializeField] private float trackerWidth = 112;
+    [Tooltip("The tracker wraps to at most two lines of this width.")]
+    [SerializeField] private float trackerWidth = 200;
     [SerializeField] private Vector2 logSize = new Vector2(244, 200);
-    [SerializeField] private float listWidth = 88;
-    [SerializeField] private int listMaxCharacters = 15;
+    [SerializeField] private float listWidth = 96;
     [SerializeField] private Vector2 padding = new Vector2(8, 6);
+    [Tooltip("Rows of the quest log papers (one line of text each).")]
+    [SerializeField] private int logRows = 12;
 
     [Header("Text")]
     [SerializeField] private string logTitle = "QUESTS";
     [SerializeField] private string emptyLogText = "No quests yet.";
     [SerializeField] private string hintText = "Q: Close\nSpace: Track";
-    [SerializeField] private string newQuestNotice = "New quest!";
-    [SerializeField] private string updatedNotice = "Quest updated!";
+    [SerializeField] private string newQuestNotice = "New quest:";
+    [SerializeField] private string updatedNotice = "Next:";
     [SerializeField] private string completedNotice = "Quest complete!";
 
     [Header("Tracker")]
     [SerializeField] private bool showTracker = true;
-    [Tooltip("How long the tracker shows notices like \"Quest complete!\".")]
-    [SerializeField] private float noticeTime = 3f;
+    [Tooltip("How long the tracker stays at full strength after a quest starts or moves on.")]
+    [SerializeField] private float noticeTime = 4f;
 
     private CanvasScaler sceneScaler = null;
+    private Canvas sceneCanvas = null;
     private float windowPixelsPerUnit = 1f;
 
     private RectTransform trackerWindow = null;
     private Text trackerText = null;
+    private Canvas trackerCanvas = null;
+    private CanvasGroup trackerGroup = null;
+    private float trackerShownAt = -1f;
     private GameObject logRoot = null;
-    private Text listText = null;
-    private Text detailText = null;
+    private RuledPaper listPaper = null;
+    private RuledPaper detailPaper = null;
+    private Camera logCamera = null;
+    private float dragStartY = 0f;
+    private int dragStartRow = 0;
+    private RuledPaper dragPaper = null;
 
     private readonly List<QuestProgress> logEntries = new List<QuestProgress>();
     private int selectedIndex = 0;
@@ -55,6 +83,8 @@ public class QuestUI : MonoBehaviour
     private string notice = "";
     private float noticeTimer = 0f;
     private bool isDialogueOpen = false;
+    private bool isPlayerBusy = false;
+    private PlayerController player = null;
 
     public bool IsLogOpen => logRoot != null && logRoot.activeSelf;
 
@@ -119,6 +149,23 @@ public class QuestUI : MonoBehaviour
 
     private void Update()
     {
+        // Out of the way during menus, the quest log, talking and cutscenes.
+        if (player == null)
+        {
+            player = FindAnyObjectByType<PlayerController>();
+        }
+        bool busy = player != null && player.currentPlayerState != PlayerState.normal;
+        if (busy != isPlayerBusy)
+        {
+            isPlayerBusy = busy;
+            RefreshTracker();
+        }
+        UpdateTrackerAlpha();
+        if (IsLogOpen)
+        {
+            UpdateLogScrolling();
+        }
+
         // Notices count down only while you can see them.
         if (noticeTimer > 0f && !isDialogueOpen && !IsLogOpen)
         {
@@ -133,6 +180,81 @@ public class QuestUI : MonoBehaviour
                 RefreshTracker();
             }
         }
+    }
+
+    // More text than paper: the mouse wheel, dragging a finger over the paper, or Page Up and Page Down.
+    private void UpdateLogScrolling()
+    {
+        Vector2 pointer = Vector2.zero;
+        bool hasPointer = false;
+        bool pressed = false;
+        bool held = false;
+        if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.isPressed)
+        {
+            pointer = Touchscreen.current.primaryTouch.position.ReadValue();
+            hasPointer = true;
+            held = true;
+            pressed = Touchscreen.current.primaryTouch.press.wasPressedThisFrame;
+        }
+        else if (Mouse.current != null)
+        {
+            pointer = Mouse.current.position.ReadValue();
+            hasPointer = true;
+            held = Mouse.current.leftButton.isPressed;
+            pressed = Mouse.current.leftButton.wasPressedThisFrame;
+
+            float wheel = Mouse.current.scroll.ReadValue().y;
+            RuledPaper hovered = PaperAt(pointer);
+            if (wheel != 0f && hovered != null)
+            {
+                hovered.Scroll(wheel > 0f ? -1 : 1);
+            }
+        }
+
+        if (hasPointer && pressed)
+        {
+            dragPaper = PaperAt(pointer);
+            dragStartY = pointer.y;
+            dragStartRow = dragPaper != null ? dragPaper.FirstVisible : 0;
+        }
+        if (dragPaper != null && held)
+        {
+            // One row per row of paper the finger moved, up drags the text up.
+            Vector3[] corners = new Vector3[4];
+            dragPaper.Rect.GetWorldCorners(corners);
+            float paperPixels = Mathf.Abs(RectTransformUtility.WorldToScreenPoint(logCamera, corners[1]).y - RectTransformUtility.WorldToScreenPoint(logCamera, corners[0]).y);
+            float pixelsPerRow = paperPixels / Mathf.Max(1f, dragPaper.Rect.sizeDelta.y) * dragPaper.Pitch;
+            int rows = Mathf.RoundToInt((pointer.y - dragStartY) / Mathf.Max(1f, pixelsPerRow));
+            dragPaper.Scroll(dragStartRow + rows - dragPaper.FirstVisible);
+        }
+        else
+        {
+            dragPaper = null;
+        }
+
+        if (Keyboard.current != null)
+        {
+            if (Keyboard.current.pageDownKey.wasPressedThisFrame)
+            {
+                detailPaper.Scroll(detailPaper.ScrollRows - 1);
+            }
+            else if (Keyboard.current.pageUpKey.wasPressedThisFrame)
+            {
+                detailPaper.Scroll(-(detailPaper.ScrollRows - 1));
+            }
+        }
+    }
+
+    private RuledPaper PaperAt(Vector2 a_screenPoint)
+    {
+        foreach (RuledPaper paper in new[] { listPaper, detailPaper })
+        {
+            if (paper != null && RectTransformUtility.RectangleContainsScreenPoint(paper.Rect, a_screenPoint, logCamera))
+            {
+                return paper;
+            }
+        }
+        return null;
     }
 
     public void OpenLog()
@@ -283,96 +405,239 @@ public class QuestUI : MonoBehaviour
 
         QuestProgress progress = QuestManager.GetProgress(trackedQuest);
         bool hasContent = progress != null && (progress.State != QuestState.Completed || noticeTimer > 0f);
-        bool isVisible = showTracker && hasContent && !isDialogueOpen && !IsLogOpen;
+        bool isVisible = showTracker && hasContent && !isDialogueOpen && !IsLogOpen && !isPlayerBusy && (noticeTimer > 0f || trackerDimAlpha > 0f);
+        bool wasVisible = trackerWindow.gameObject.activeSelf;
         trackerWindow.gameObject.SetActive(isVisible);
         if (!isVisible)
         {
             return;
         }
-
-        StringBuilder builder = new StringBuilder();
-        if (noticeTimer > 0f && !string.IsNullOrEmpty(notice))
+        if (!wasVisible)
         {
-            builder.AppendLine(Colored(notice, highlightColor));
+            trackerShownAt = Time.unscaledTime;
         }
-        builder.Append(Colored(progress.Quest.Title, progress.State == QuestState.Completed ? doneColor : textColor));
-        AppendObjectives(builder, progress, true);
 
-        trackerText.text = builder.ToString();
-        trackerWindow.sizeDelta = new Vector2(trackerWidth, Mathf.Ceil(trackerText.preferredHeight) + padding.y * 2f);
+        trackerText.text = BuildTrackerLine(progress, noticeTimer > 0f ? notice : null, highlightColor, textColor);
+        float lineHeight = fontSize + 2f;
+        float height = Mathf.Min(Mathf.Ceil(trackerText.preferredHeight), lineHeight * 2f);
+        trackerText.rectTransform.sizeDelta = new Vector2(trackerWidth, height);
+        trackerWindow.sizeDelta = new Vector2(Mathf.Min(trackerWidth, Mathf.Ceil(trackerText.preferredWidth)) + 6f, height + 2f);
     }
 
-    private void RefreshLog()
+    /// <summary>
+    /// The tracker's line: the notice when there is one ("New quest:"), then the step to do now.
+    /// </summary>
+    public static string BuildTrackerLine(QuestProgress a_progress, string a_notice, Color a_noticeColor, Color a_textColor)
     {
-        StringBuilder list = new StringBuilder();
-        list.AppendLine(logTitle);
+        if (a_progress == null)
+        {
+            return "";
+        }
+
+        string step = CurrentStep(a_progress);
+        StringBuilder builder = new StringBuilder();
+        if (!string.IsNullOrEmpty(a_notice))
+        {
+            builder.Append(Colored(a_notice, a_noticeColor)).Append(' ');
+            if (a_progress.State == QuestState.Completed || a_notice.EndsWith(":") && step == null)
+            {
+                step = a_progress.Quest.Title;
+            }
+        }
+        builder.Append(Colored(step ?? a_progress.Quest.Title, a_textColor));
+        return builder.ToString();
+    }
+
+    /// <summary>
+    /// The step to do now: the first open objective that shows, or turning the quest in. Null when none.
+    /// </summary>
+    public static string CurrentStep(QuestProgress a_progress)
+    {
+        Quest quest = a_progress.Quest;
+        if (a_progress.State == QuestState.ReadyToTurnIn)
+        {
+            return string.IsNullOrEmpty(quest.TurnInText) ? "Report back" : quest.TurnInText;
+        }
+        if (a_progress.State != QuestState.Active)
+        {
+            return null;
+        }
+
+        for (int i = 0; i < quest.Objectives.Count; i++)
+        {
+            if (a_progress.IsObjectiveVisible(i) && !a_progress.IsObjectiveComplete(i))
+            {
+                QuestObjective objective = quest.Objectives[i];
+                string line = objective.GetDescription();
+                if (objective.RequiredAmount > 1)
+                {
+                    line += " " + a_progress.GetProgress(i) + "/" + objective.RequiredAmount;
+                }
+                return line;
+            }
+        }
+        return null;
+    }
+
+    // Fades in (in steps, like the rest of the game) and dims once the notice is over.
+    private void UpdateTrackerAlpha()
+    {
+        if (trackerGroup == null || !trackerWindow.gameObject.activeSelf)
+        {
+            return;
+        }
+
+        float target = noticeTimer > 0f ? 1f : trackerDimAlpha;
+        float shown = Time.unscaledTime - trackerShownAt;
+        float fadeIn = Mathf.Clamp01(Mathf.Floor(shown / 0.06f) / 3f);
+        trackerGroup.alpha = Mathf.Min(target, fadeIn);
+    }
+
+    // The tracker sits in the black bar above the picture when there is room, otherwise in the top left
+    // of the picture. It is scaled like the picture, so its pixels match the game's.
+    private void LateUpdate()
+    {
+        if (trackerCanvas == null || !trackerWindow.gameObject.activeSelf)
+        {
+            return;
+        }
+
+        Camera view = sceneCanvas != null && sceneCanvas.worldCamera != null ? sceneCanvas.worldCamera : Camera.main;
+        Rect picture = view != null ? view.pixelRect : new Rect(0f, 0f, Screen.width, Screen.height);
+        float scale = Mathf.Max(1f, Mathf.Floor(picture.height / 224f));
+        trackerCanvas.scaleFactor = scale;
+
+        Vector2 size = trackerWindow.sizeDelta * scale;
+        float margin = 4f * scale;
+        bool roomAbove = Screen.height - picture.yMax >= size.y + margin * 2f;
+        Vector2 topLeft = roomAbove
+            ? new Vector2(picture.x + margin, picture.yMax + margin + size.y)
+            : new Vector2(picture.x + margin, picture.yMax - margin);
+        trackerWindow.anchoredPosition = new Vector2(Mathf.Round(topLeft.x / scale), Mathf.Round(topLeft.y / scale));
+    }
+
+    private void RefreshLog(bool a_selectionMoved = true)
+    {
+        listPaper.SetContent(listPaper.Layout(BuildListParagraphs()), true);
+        // Keep the selected quest in view, all of its rows.
+        int first = -1;
+        int last = -1;
+        List<RuledPaper.Row> rows = listPaper.Layout(BuildListParagraphs());
+        for (int i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].tag == selectedIndex)
+            {
+                first = first < 0 ? i : first;
+                last = i;
+            }
+        }
+        if (first >= 0)
+        {
+            listPaper.ScrollToShow(first, last);
+        }
+
+        List<RuledPaper.Paragraph> details = logEntries.Count > 0 ? BuildDetailParagraphs(logEntries[selectedIndex]) : new List<RuledPaper.Paragraph>();
+        detailPaper.SetContent(detailPaper.Layout(details), !a_selectionMoved);
+    }
+
+    /// <summary>
+    /// The quests of the list, one paragraph each with a bullet: the selected one in red with a cursor,
+    /// finished ones greyed out.
+    /// </summary>
+    private List<RuledPaper.Paragraph> BuildListParagraphs()
+    {
+        List<RuledPaper.Paragraph> paragraphs = new List<RuledPaper.Paragraph>();
         if (logEntries.Count == 0)
         {
-            list.AppendLine().Append(Colored(emptyLogText, doneColor));
+            paragraphs.Add(new RuledPaper.Paragraph { text = emptyLogText, color = inkDoneColor, tag = -1 });
         }
 
         for (int i = 0; i < logEntries.Count; i++)
         {
             QuestProgress entry = logEntries[i];
-            string title = Truncate(entry.Quest.Title, listMaxCharacters);
-            string line = (i == selectedIndex ? "> " : "  ") + title;
-
-            Color color = i == selectedIndex ? highlightColor : textColor;
-            if (entry.State == QuestState.Completed && i != selectedIndex)
+            bool isSelected = i == selectedIndex;
+            bool isDone = entry.State == QuestState.Completed;
+            Color color = isSelected ? inkHighlightColor : isDone ? inkDoneColor : inkColor;
+            paragraphs.Add(new RuledPaper.Paragraph
             {
-                color = doneColor;
-            }
-            list.AppendLine().Append(Colored(line, color));
+                text = entry.Quest.Title,
+                color = color,
+                bullet = true,
+                bulletColor = color,
+                cursor = isSelected,
+                tag = i,
+            });
         }
-        listText.text = list.ToString();
-
-        detailText.text = logEntries.Count > 0 ? BuildDetails(logEntries[selectedIndex]) : "";
+        return paragraphs;
     }
 
-    private string BuildDetails(QuestProgress a_progress)
+    private List<RuledPaper.Paragraph> BuildDetailParagraphs(QuestProgress a_progress)
     {
         Quest quest = a_progress.Quest;
-        StringBuilder builder = new StringBuilder();
-
-        builder.Append(Colored(quest.Title, highlightColor));
+        List<RuledPaper.Paragraph> paragraphs = new List<RuledPaper.Paragraph>();
+        string title = quest.Title;
         if (quest == trackedQuest && a_progress.State != QuestState.Completed)
         {
-            builder.Append(Colored(" *", highlightColor));
+            title += " *";
         }
-        builder.AppendLine();
+        paragraphs.Add(Plain(title, inkHighlightColor));
 
         if (!string.IsNullOrEmpty(quest.Description))
         {
-            builder.AppendLine(DialogueManager.FormatText(quest.Description));
+            paragraphs.Add(Plain(DialogueManager.FormatText(quest.Description), inkColor));
         }
 
-        builder.AppendLine();
+        paragraphs.Add(Plain("", inkColor));
         if (a_progress.State == QuestState.Completed)
         {
-            builder.AppendLine(Colored(completedNotice, doneColor));
+            paragraphs.Add(Plain(completedNotice, inkDoneColor));
         }
-        AppendObjectives(builder, a_progress, false);
+        foreach (ObjectiveLine objective in GetObjectiveLines(a_progress, false))
+        {
+            paragraphs.Add(new RuledPaper.Paragraph
+            {
+                text = objective.text,
+                color = objective.color,
+                bullet = true,
+                bulletColor = objective.color,
+                tag = -1,
+            });
+        }
 
         string rewards = BuildRewards(quest);
         if (!string.IsNullOrEmpty(rewards))
         {
-            builder.AppendLine().AppendLine().Append("Reward: ").Append(rewards);
+            paragraphs.Add(Plain("", inkColor));
+            paragraphs.Add(Plain("Reward: " + rewards, inkColor));
         }
-        return builder.ToString();
+        return paragraphs;
     }
 
-    private void AppendObjectives(StringBuilder a_builder, QuestProgress a_progress, bool a_onlyOpen)
+    private static RuledPaper.Paragraph Plain(string a_text, Color a_color)
     {
+        return new RuledPaper.Paragraph { text = a_text, color = a_color, tag = -1 };
+    }
+
+    private struct ObjectiveLine
+    {
+        public string text;
+        public Color color;
+    }
+
+    // The steps of a quest as the log shows them: the turn in first when it is ready, done steps greyed.
+    private List<ObjectiveLine> GetObjectiveLines(QuestProgress a_progress, bool a_onlyOpen)
+    {
+        List<ObjectiveLine> lines = new List<ObjectiveLine>();
         Quest quest = a_progress.Quest;
         if (a_progress.State == QuestState.ReadyToTurnIn)
         {
             string turnIn = string.IsNullOrEmpty(quest.TurnInText) ? "Report back" : quest.TurnInText;
-            a_builder.AppendLine().Append(Colored("- " + turnIn, highlightColor));
+            lines.Add(new ObjectiveLine { text = turnIn, color = inkHighlightColor });
         }
 
         if (a_onlyOpen && a_progress.State != QuestState.Active)
         {
-            return;
+            return lines;
         }
 
         for (int i = 0; i < quest.Objectives.Count; i++)
@@ -389,19 +654,19 @@ public class QuestUI : MonoBehaviour
             }
 
             QuestObjective objective = quest.Objectives[i];
-            string line = "- " + objective.GetDescription();
+            string line = objective.GetDescription();
             if (objective.RequiredAmount > 1)
             {
                 line += " " + a_progress.GetProgress(i) + "/" + objective.RequiredAmount;
             }
-            a_builder.AppendLine().Append(Colored(line, isDone ? doneColor : textColor));
+            lines.Add(new ObjectiveLine { text = line, color = isDone ? inkDoneColor : inkColor });
 
-            // The tracker only shows the current step of an in order quest.
             if (a_onlyOpen && quest.ObjectivesInOrder)
             {
                 break;
             }
         }
+        return lines;
     }
 
     private static string BuildRewards(Quest a_quest)
@@ -436,15 +701,6 @@ public class QuestUI : MonoBehaviour
         return "<color=#" + ColorUtility.ToHtmlStringRGB(a_color) + ">" + a_text + "</color>";
     }
 
-    private static string Truncate(string a_text, int a_maxCharacters)
-    {
-        if (a_text.Length <= a_maxCharacters)
-        {
-            return a_text;
-        }
-        return a_text.Substring(0, Mathf.Max(0, a_maxCharacters - 2)) + "..";
-    }
-
     // Copy the font, window sprite and scaling of the dialogue box.
     private void ResolveStyle()
     {
@@ -470,6 +726,8 @@ public class QuestUI : MonoBehaviour
                 windowPixelsPerUnit = box.pixelsPerUnitMultiplier;
             }
             sceneScaler = dialogueManager.dialogueBox.GetComponentInParent<CanvasScaler>();
+            Canvas boxCanvas = dialogueManager.dialogueBox.GetComponentInParent<Canvas>(true);
+            sceneCanvas = boxCanvas != null ? boxCanvas.rootCanvas : null;
         }
 
         if (font == null)
@@ -478,7 +736,7 @@ public class QuestUI : MonoBehaviour
         }
         if (fontSize <= 0)
         {
-            fontSize = 8;
+            fontSize = 16;
         }
     }
 
@@ -491,6 +749,15 @@ public class QuestUI : MonoBehaviour
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = sortingOrder;
         canvas.pixelPerfect = true;
+
+        // On the picture like the text box, so it fits on phones held upright too.
+        if (sceneCanvas != null && sceneCanvas.renderMode == RenderMode.ScreenSpaceCamera && sceneCanvas.worldCamera != null)
+        {
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = sceneCanvas.worldCamera;
+            canvas.planeDistance = sceneCanvas.planeDistance;
+            canvas.sortingOrder = Mathf.Max(sortingOrder, sceneCanvas.sortingOrder + 1);
+        }
 
         CanvasScaler scaler = canvasObject.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -505,24 +772,63 @@ public class QuestUI : MonoBehaviour
             scaler.matchWidthOrHeight = sceneScaler.matchWidthOrHeight;
         }
 
-        // Tracker, top left.
-        trackerWindow = CreateWindow("Quest Tracker", canvasObject.transform, new Vector2(0f, 1f), new Vector2(6f, -6f), new Vector2(trackerWidth, 32f));
-        trackerText = CreateText(trackerWindow, TextAnchor.UpperLeft);
+        // Tracker: a line on a soft strip, on its own canvas so it can sit in the black bar.
+        GameObject trackerCanvasObject = new GameObject("Quest Tracker Canvas", typeof(RectTransform));
+        trackerCanvasObject.transform.SetParent(transform, false);
+        trackerCanvas = trackerCanvasObject.AddComponent<Canvas>();
+        trackerCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        trackerCanvas.sortingOrder = sortingOrder;
+        trackerCanvas.pixelPerfect = true;
+        CanvasScaler trackerScaler = trackerCanvasObject.AddComponent<CanvasScaler>();
+        trackerScaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+        trackerScaler.referencePixelsPerUnit = scaler.referencePixelsPerUnit;
 
-        // Quest log, centered: list on the left, details on the right.
+        trackerWindow = new GameObject("Quest Tracker", typeof(RectTransform), typeof(Image), typeof(CanvasGroup)).GetComponent<RectTransform>();
+        trackerWindow.SetParent(trackerCanvasObject.transform, false);
+        trackerWindow.anchorMin = trackerWindow.anchorMax = Vector2.zero;
+        trackerWindow.pivot = new Vector2(0f, 1f);
+        Image strip = trackerWindow.GetComponent<Image>();
+        strip.color = trackerStripColor;
+        strip.raycastTarget = false;
+        trackerGroup = trackerWindow.GetComponent<CanvasGroup>();
+        trackerGroup.blocksRaycasts = false;
+        trackerGroup.interactable = false;
+
+        trackerText = CreateText(trackerWindow, TextAnchor.UpperLeft);
+        RectTransform trackerTextRect = trackerText.rectTransform;
+        trackerTextRect.anchorMin = trackerTextRect.anchorMax = trackerTextRect.pivot = new Vector2(0f, 1f);
+        trackerTextRect.anchoredPosition = new Vector2(3f, -1f);
+        trackerText.verticalOverflow = VerticalWrapMode.Truncate;
+        Outline outline = trackerText.gameObject.AddComponent<Outline>();
+        outline.effectColor = trackerOutlineColor;
+        outline.effectDistance = new Vector2(1f, -1f);
+
+        // Quest log, centered: list on the left, details on the right, both on ruled paper.
         RectTransform logRect = new GameObject("Quest Log", typeof(RectTransform)).GetComponent<RectTransform>();
         logRect.SetParent(canvasObject.transform, false);
-        logRect.sizeDelta = logSize;
         logRoot = logRect.gameObject;
+        logCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
 
-        RectTransform listWindow = CreateWindow("Quest List", logRect, new Vector2(0f, 1f), Vector2.zero, new Vector2(listWidth, logSize.y));
-        listText = CreateText(listWindow, TextAnchor.UpperLeft);
-        Text hint = CreateText(listWindow, TextAnchor.LowerLeft);
-        hint.text = Colored(hintText, doneColor);
+        Vector2Int margin = new Vector2Int(Mathf.RoundToInt(padding.x), Mathf.RoundToInt(padding.y));
+        int listPaperWidth = Mathf.RoundToInt(listWidth);
+        int detailWidth = Mathf.RoundToInt(logSize.x - listWidth - 4f);
+        // The title on the first row and the keys on the last two stay, the quests in between scroll.
+        listPaper = new RuledPaper("Quest List", logRect, new Vector2(0f, 1f), listPaperWidth, logRows, 1, 2,
+                                   font, fontSize, margin, paperColor, paperEdgeColor, paperLineColor);
+        detailPaper = new RuledPaper("Quest Details", logRect, new Vector2(1f, 1f), detailWidth, logRows, 0, 0,
+                                     font, fontSize, margin, paperColor, paperEdgeColor, paperLineColor);
+        listPaper.SetArrowColor(inkDoneColor);
+        detailPaper.SetArrowColor(inkDoneColor);
+        int height = Mathf.RoundToInt(listPaper.Rect.sizeDelta.y);
+        logRect.sizeDelta = new Vector2(listPaperWidth + 4 + detailWidth, height);
 
-        float detailWidth = logSize.x - listWidth - 4f;
-        RectTransform detailWindow = CreateWindow("Quest Details", logRect, new Vector2(1f, 1f), Vector2.zero, new Vector2(detailWidth, logSize.y));
-        detailText = CreateText(detailWindow, TextAnchor.UpperLeft);
+        listPaper.SetFixedTop(listPaper.Layout(new[] { new RuledPaper.Paragraph { text = logTitle, color = inkColor, tag = -1 } }));
+        List<RuledPaper.Row> hint = new List<RuledPaper.Row>();
+        foreach (string line in hintText.Split('\n'))
+        {
+            hint.Add(new RuledPaper.Row { text = line, color = inkDoneColor, tag = -1 });
+        }
+        listPaper.SetFixedBottom(hint);
 
         logRoot.SetActive(false);
     }

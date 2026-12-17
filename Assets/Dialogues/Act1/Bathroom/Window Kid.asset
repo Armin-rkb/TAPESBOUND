@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 68ba726fb313a04498a43ba1ffcc4fbb, type: 3}
+  m_Name: Window Kid
+  m_EditorClassIdentifier: Assembly-CSharp::DialogueOptions
+  dialogueInfo:
+  - text: (He seems to want to go inside.)
+    commands: []
+  - text: (Let him in?)
+    commands: []
+  dialogueEvents: []
+  optionsInfo:
+  - buttonName: Yes
+    nextDialogue: {fileID: 11400000, guid: b4fe8a8baf1b16f4a9dd6e8a41d63252, type: 2}
+    commands: []
+    buttonEvent:
+      m_PersistentCalls:
+        m_Calls: []
+  - buttonName: No
+    nextDialogue: {fileID: 11400000, guid: d7a5c9b6d9a731f4f99d806cae81ef86, type: 2}
+    commands: []
+    buttonEvent:
+      m_PersistentCalls:
+        m_Calls: []

@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2d88a9f8760b82a41ae5461c809557bf, type: 3}
+  m_Name: Pillow Take
+  m_EditorClassIdentifier: Assembly-CSharp::DialogueBase
+  dialogueInfo:
+  - text: (Received the Sewer Scanner).
+    commands:
+    - type: 1
+      item: {fileID: 11400000, guid: 62a4774bf1342bf4bb1deeeccd3405b2, type: 2}
+      quest: {fileID: 0}
+      dialogue: {fileID: 0}
+      sound: {fileID: 0}
+      character: {fileID: 0}
+      outfit: 0
+      key: 
+      amount: 1
+      silent: 1
+  - text: Look ... right here. No ... not the dumps ...
+    commands: []
+  - text: Underwear! A trail of underwear! ..
+    commands: []
+  - text: Funny .. hehe ...
+    commands: []
+  - text: That wasn't there the day before.
+    commands: []
+  - text: Oh man .. *fart* .. looks like you're gonna end up.in the sewers *snort*
+      ... you might wanna check that out ..
+    commands: []
+  - text: Me? It's siesta hermano. I'm gonna go watch some G-Mod compilations..
+    commands:
+    - type: 13
+      item: {fileID: 0}
+      quest: {fileID: 0}
+      dialogue: {fileID: 0}
+      sound: {fileID: 0}
+      character: {fileID: 11400000, guid: 1ffd7d4dc99579c48b92a7195e9549f0, type: 2}
+      outfit: 0
+      key: 
+      amount: 1
+      silent: 0
+    - type: 8
+      item: {fileID: 0}
+      quest: {fileID: 0}
+      dialogue: {fileID: 0}
+      sound: {fileID: 0}
+      character: {fileID: 0}
+      outfit: 0
+      key: scanner_obtained
+      amount: 1
+      silent: 0

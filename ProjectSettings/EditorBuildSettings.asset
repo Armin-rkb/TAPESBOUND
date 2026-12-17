@@ -6,24 +6,34 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/Underwhere Train.unity
+    guid: 19b6812992e1dc845a61effa29b625cf
+  - enabled: 1
+    path: Assets/Scenes/MC Bedroom.unity
+    guid: e518b45d6e1d66b43876bc38350b3084
+  - enabled: 1
+    path: Assets/Scenes/MC Livingroom.unity
+    guid: 9b8bdb05a31869e4892e7d384e96fbb9
+  - enabled: 1
+    path: Assets/Scenes/MC Dad Room.unity
+    guid: 2ef8c26ce7ceb5f4d8cd3dc3a56a9cf9
+  - enabled: 1
+    path: Assets/Scenes/MC Bathroom.unity
+    guid: 62994a44b66653e49bf4bd2489222264
+  - enabled: 1
+    path: Assets/Scenes/Studio Floor 5.unity
+    guid: b22a2f9772b378a42baab438fc361e7d
+  - enabled: 1
+    path: Assets/Scenes/Studio Floor 6.unity
+    guid: 0175e1ab68b623047ac544121a9d193b
+  - enabled: 1
+    path: Assets/Scenes/Banana Room.unity
+    guid: f084e2885a50efd429173f4a05fbd9ff
+  - enabled: 1
+    path: Assets/Scenes/MBK Room.unity
+    guid: 59612b981a3f678468e6fcb821a4c68c
+  - enabled: 1
     path: Assets/Scenes/City.unity
     guid: 2cda990e2423bbf4892e6590ba056729
-  - enabled: 1
-    path: Assets/Scenes/Test Indoor Area 1.unity
-    guid: abdf8e7fd22ef4a499ffac0eaf75973d
-  - enabled: 1
-    path: Assets/Scenes/MasterScene.unity
-    guid: f796ac2e8f1dee849803006c7d985767
-  - enabled: 1
-    path: Assets/Scenes/World/MC Livingroom.unity
-    guid: 637ce6941716381499874cbac75a5aa2
-  - enabled: 1
-    path: Assets/Scenes/Test Scene Management/Master-Scene.unity
-    guid: 5a9fbacb9c8607c43ba22313062c6290
-  - enabled: 1
-    path: Assets/Scenes/Test Scene Management/Player-Scene.unity
-    guid: 70389ee7e8f79a644bb7fe27358d5d3d
-  - enabled: 1
-    path: Assets/Scenes/Test Scene Management/UI-Scene.unity
-    guid: a26d335414131654c91e231492100fa8
   m_configObjects: {}
+  m_UseUCBPForAssetBundles: 0

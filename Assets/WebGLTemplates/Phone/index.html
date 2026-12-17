@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#000000">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="TAPESBOUND">
+    <meta name="application-name" content="TAPESBOUND">
+    <title>TAPESBOUND</title>
+    <meta name="description" content="TAPESBOUND, a game in the style of Earthbound. Plays in the browser, also on phones.">
+    <link rel="icon" href="favicon.ico" sizes="48x48">
+    <link rel="icon" type="image/png" sizes="16x16" href="icon-16.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="TAPESBOUND">
+    <meta property="og:description" content="A game in the style of Earthbound, playable in the browser and on phones.">
+    <meta property="og:image" content="https://armin-rkb.github.io/TAPESBOUND/og-image.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+      body { position: fixed; inset: 0; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+      /* The canvas gets exactly the device pixels of the window (see fitCanvas), drawn 1:1 and never smoothed. */
+      #frame { position: absolute; inset: 0; width: 100vw; height: 100vh; height: 100dvh; pointer-events: none; }
+      #unity-canvas { position: absolute; left: 0; top: 0; display: block; background: #000; outline: none; image-rendering: pixelated; image-rendering: crisp-edges; }
+      #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; color: #fafad6; font: 16px monospace; }
+      #bar { width: 60vw; max-width: 320px; height: 12px; border: 2px solid #6fd8c0; border-radius: 4px; padding: 2px; }
+      #fill { width: 0%; height: 100%; background: #fafad6; }
+      #error { display: none; max-width: 80vw; text-align: center; color: #ff8080; }
+      #build { position: absolute; right: 6px; bottom: 4px; color: #ffffff; opacity: 0.35; font: 10px monospace; pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <div id="frame"></div>
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <div id="build">%BUILD_LABEL%</div>
+    <div id="loading">
+      <div>{{{ PRODUCT_NAME }}}</div>
+      <div id="bar"><div id="fill"></div></div>
+      <div id="error"></div>
+    </div>
+    <script>
+      var canvas = document.querySelector("#unity-canvas");
+      var frame = document.querySelector("#frame");
+
+      // Sharp on every screen: the canvas holds a whole number of device pixels and its CSS size is exactly
+      // that many device pixels, so the browser never stretches (and smooths) the picture. Also with
+      // fractional pixel ratios (1.25, 1.5, 2.625...), browser zoom, resizing and turning the phone.
+      // The browser lays out in 1/64 CSS pixels: with a ratio like 2.625 not every device pixel count has an
+      // exact CSS size, take the nearest smaller one that has (at most a few device pixels less).
+      function exactPixels(cssSize, ratio) {
+        var pixels = Math.max(1, Math.floor(cssSize * ratio + 0.01));
+        for (var i = 0; i < 64 && pixels - i > 1; i++) {
+          var units = (pixels - i) / ratio * 64;
+          if (Math.abs(units - Math.round(units)) < 0.0001) return pixels - i;
+        }
+        return pixels;
+      }
+      function fitCanvas() {
+        var ratio = window.devicePixelRatio || 1;
+        var rect = frame.getBoundingClientRect();
+        var width = exactPixels(rect.width, ratio);
+        var height = exactPixels(rect.height, ratio);
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
+        var cssWidth = (width / ratio) + "px";
+        var cssHeight = (height / ratio) + "px";
+        if (canvas.style.width !== cssWidth) canvas.style.width = cssWidth;
+        if (canvas.style.height !== cssHeight) canvas.style.height = cssHeight;
+      }
+      fitCanvas();
+      window.addEventListener("resize", fitCanvas);
+      window.addEventListener("orientationchange", fitCanvas);
+      if (window.visualViewport) window.visualViewport.addEventListener("resize", fitCanvas);
+      // Zoom changes the pixel ratio, sometimes without a resize event.
+      (function watch() { fitCanvas(); requestAnimationFrame(watch); })();
+      var loading = document.querySelector("#loading");
+      var fill = document.querySelector("#fill");
+      var error = document.querySelector("#error");
+
+      // Every device pixel counts: the picture is scaled up by whole numbers only.
+      var config = {
+        arguments: [],
+        dataUrl: "Build/{{{ DATA_FILENAME }}}",
+        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_THREADS
+        workerUrl: "Build/{{{ WORKER_FILENAME }}}",
+#endif
+#if USE_WASM
+        codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+        symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
+#endif
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+        productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+        productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+        // fitCanvas sizes the canvas in device pixels, Unity draws to it as it is.
+        matchWebGLToCanvasSize: false,
+        showBanner: function (message, type) {
+          if (type === "error") {
+            error.style.display = "block";
+            error.textContent = message;
+          } else {
+            console.warn(message);
+          }
+        },
+      };
+
+      // Keep the browser from scrolling or zooming while playing.
+      document.addEventListener("touchmove", function (event) { event.preventDefault(); }, { passive: false });
+      document.addEventListener("gesturestart", function (event) { event.preventDefault(); });
+
+      var script = document.createElement("script");
+      script.src = "Build/{{{ LOADER_FILENAME }}}";
+      script.onload = function () {
+        createUnityInstance(canvas, config, function (progress) {
+          fill.style.width = (100 * progress) + "%";
+        }).then(function (unityInstance) {
+          window.unityInstance = unityInstance;
+          loading.style.display = "none";
+          // The version stays on the first screen only.
+          ["pointerdown", "touchstart", "keydown"].forEach(function (type) {
+            document.addEventListener(type, function () { setTimeout(function () { document.querySelector("#build").style.display = "none"; }, 1500); }, { once: true });
+          });
+          canvas.focus();
+        }).catch(function (message) {
+          error.style.display = "block";
+          error.textContent = message;
+        });
+      };
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>
