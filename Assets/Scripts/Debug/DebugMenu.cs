@@ -542,6 +542,63 @@ public class DebugMenu : MonoBehaviour
         return style;
     }
 
+    // The 16 px font drawn letter by letter from its own texture, each font pixel a_scale screen pixels.
+    // GUI.Label draws text with smoothed (distance field) letters, which looked blurry and spaced oddly.
+    private void Label(Rect a_rect, string a_text, int a_scale, Color a_color)
+    {
+        Style(16, a_color);
+        if (font == null)
+        {
+            GUI.Label(a_rect, a_text, Style(16 * a_scale, a_color));
+            return;
+        }
+        if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(a_text))
+        {
+            return;
+        }
+
+        const int size = 16;
+        font.RequestCharactersInTexture(a_text, size);
+        PixelFonts.Sharpen(font);
+        // Centred in the row: the letters are 11 pixels (8 above the line, 3 below).
+        float baseline = Mathf.Floor(a_rect.y + (a_rect.height / a_scale - 11f) / 2f * a_scale) + 8 * a_scale;
+        float pen = Mathf.Floor(a_rect.x);
+        float right = a_rect.xMax;
+
+        font.material.SetPass(0);
+        GL.PushMatrix();
+        GL.LoadPixelMatrix();
+        GL.Begin(GL.QUADS);
+        GL.Color(a_color);
+        foreach (char character in a_text)
+        {
+            if (!font.GetCharacterInfo(character, out CharacterInfo glyph, size))
+            {
+                continue;
+            }
+            float left = pen + glyph.minX * a_scale;
+            if (left >= right)
+            {
+                break;
+            }
+            float glyphRight = pen + glyph.maxX * a_scale;
+            // GL counts up from the bottom of the screen, the GUI down from the top.
+            float top = Screen.height - (baseline - glyph.maxY * a_scale);
+            float bottom = Screen.height - (baseline - glyph.minY * a_scale);
+            GL.TexCoord(glyph.uvTopLeft);
+            GL.Vertex3(left, top, 0f);
+            GL.TexCoord(glyph.uvTopRight);
+            GL.Vertex3(glyphRight, top, 0f);
+            GL.TexCoord(glyph.uvBottomRight);
+            GL.Vertex3(glyphRight, bottom, 0f);
+            GL.TexCoord(glyph.uvBottomLeft);
+            GL.Vertex3(left, bottom, 0f);
+            pen += glyph.advance * a_scale;
+        }
+        GL.End();
+        GL.PopMatrix();
+    }
+
     // Whole-number scale of the 16 px font, like the game's picture.
     private static int Scale => PixelScale.Whole(Screen.width, Screen.height);
 
@@ -571,7 +628,7 @@ public class DebugMenu : MonoBehaviour
         DrawFrame(panel, Text, scale);
 
         Page page = pages.Peek();
-        GUI.Label(new Rect(panel.x + 8 * scale, panel.y + 4 * scale, panel.width, rowHeight), page.title + "   (F1 / B: back)", Style(size, Dim));
+        Label(new Rect(panel.x + 8 * scale, panel.y + 4 * scale, panel.width - 16 * scale, rowHeight), page.title + "   (F1 / B: back)", scale, Dim);
 
         // Long lists show a part around the selected row, with arrows to page through them by touch.
         float top = panel.y + rowHeight + 6 * scale;
@@ -589,7 +646,7 @@ public class DebugMenu : MonoBehaviour
             {
                 DrawRect(rowRect, new Color(1f, 1f, 1f, 0.08f));
             }
-            GUI.Label(rowRect, (isSelected ? "> " : "  ") + row.label, Style(size, row.isHeader ? Dim : isSelected ? Selected : Text));
+            Label(rowRect, (isSelected ? "> " : "  ") + row.label, scale, row.isHeader ? Dim : isSelected ? Selected : Text);
             if (!row.isHeader && GUI.Button(rowRect, GUIContent.none, GUIStyle.none))
             {
                 page.selected = i;
@@ -603,8 +660,8 @@ public class DebugMenu : MonoBehaviour
         {
             Rect upRect = new Rect(pager.x, pager.y, pager.width / 2f, pager.height);
             Rect downRect = new Rect(pager.x + pager.width / 2f, pager.y, pager.width / 2f, pager.height);
-            GUI.Label(upRect, "  ^ more", Style(size, Dim));
-            GUI.Label(downRect, "  v more", Style(size, Dim));
+            Label(upRect, "  ^ more", scale, Dim);
+            Label(downRect, "  v more", scale, Dim);
             if (GUI.Button(upRect, GUIContent.none, GUIStyle.none)) page.selected = Mathf.Max(0, page.first - visible);
             if (GUI.Button(downRect, GUIContent.none, GUIStyle.none)) page.selected = Mathf.Min(rows.Count - 1, page.first + visible);
         }
@@ -640,8 +697,8 @@ public class DebugMenu : MonoBehaviour
         foreach (string line in lines)
         {
             Rect rect = new Rect(4 * scale, y, Screen.width, size + 2 * scale);
-            GUI.Label(new Rect(rect.x + scale, rect.y + scale, rect.width, rect.height), line, Style(size, Color.black));
-            GUI.Label(rect, line, Style(size, Text));
+            Label(new Rect(rect.x + scale, rect.y + scale, rect.width, rect.height), line, scale, Color.black);
+            Label(rect, line, scale, Text);
             y += size + 2 * scale;
         }
     }

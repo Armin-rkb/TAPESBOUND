@@ -1,10 +1,12 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.U2D;
 
 /// <summary>
-/// On a phone held upright the picture is as wide as the screen allows: whole number scaling would leave
-/// it much smaller there. The picture is first scaled by whole numbers and only the last step is
-/// stretched, without smoothing, so the pixels stay sharp. Held sideways (or on a computer) nothing changes.
+/// On a phone held upright whole number scaling can leave the picture much narrower than the screen.
+/// Only then (less than MinWidthShare of the width) the picture is scaled by whole numbers and the last
+/// step stretched without smoothing. Such a stretch makes some pixels a little wider than others, which
+/// makes text look uneven, so on most phones (whole numbers fill 85% or more) the picture stays at whole
+/// numbers and every pixel, and every letter, stays sharp. Held sideways (or on a computer) nothing changes.
 /// The touch controls add this to the camera by themselves.
 /// </summary>
 [RequireComponent(typeof(Camera), typeof(PixelPerfectCamera))]
@@ -24,12 +26,22 @@ public class PortraitFill : MonoBehaviour
         }
     }
 
+    // Below this share of the screen's width the picture is stretched to fill it.
+    public const float MinWidthShare = 0.8f;
+    public const int PictureWidth = 256;
+
     /// <summary>
-    /// Fill the width only when the screen is upright and both sides of the picture are cropped.
+    /// Fill the width only when the screen is upright, both sides of the picture are cropped and whole
+    /// numbers would leave the picture narrower than MinWidthShare of the screen.
     /// </summary>
     public static bool ShouldFill(int a_screenWidth, int a_screenHeight, bool a_cropX, bool a_cropY)
     {
-        return a_cropX && a_cropY && a_screenHeight > a_screenWidth;
+        if (!a_cropX || !a_cropY || a_screenHeight <= a_screenWidth)
+        {
+            return false;
+        }
+        int whole = Mathf.Max(1, a_screenWidth / PictureWidth);
+        return whole * PictureWidth < MinWidthShare * a_screenWidth;
     }
 
     private void Awake()

@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -56,7 +56,9 @@ public class Act1HouseTests
     [Test]
     public void PortraitFill_OnlyWhenTheScreenIsUpright()
     {
-        Assert.IsTrue(PortraitFill.ShouldFill(1170, 2532, true, true));
+        Assert.IsFalse(PortraitFill.ShouldFill(1170, 2532, true, true), "4x fills 88% of an iPhone held upright: stays sharp.");
+        Assert.IsFalse(PortraitFill.ShouldFill(1080, 2400, true, true), "4x fills 95% of a 1080 px phone.");
+        Assert.IsTrue(PortraitFill.ShouldFill(750, 1334, true, true), "2x would fill only 68%: stretched.");
         Assert.IsFalse(PortraitFill.ShouldFill(2532, 1170, true, true), "Held sideways the picture keeps whole number scaling.");
         Assert.IsFalse(PortraitFill.ShouldFill(1170, 2532, false, true), "Only when the picture is cropped on both sides.");
     }
