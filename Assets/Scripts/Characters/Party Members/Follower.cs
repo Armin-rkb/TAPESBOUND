@@ -57,6 +57,12 @@ public class Follower : MonoBehaviour
         SetCharacter(characterProfile);
     }
 
+    // Standing the right way from the first frame (the animator's empty direction is the back view).
+    private void Start()
+    {
+        UpdateAnimation(Vector2.zero);
+    }
+
     public void SetCharacter(CharacterProfile a_character)
     {
         characterProfile = a_character;
