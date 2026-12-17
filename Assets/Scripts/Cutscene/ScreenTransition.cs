@@ -32,8 +32,14 @@ public class ScreenTransition : MonoBehaviour
     [Tooltip("Steps each way. The pixels double every step: 2, 4, 8, 16...")]
     [SerializeField] [Range(1, 5)] private int steps = 4;
 
+    [Header("End of the demo")]
+    [Tooltip("Shown at the end of what is playable, then the game goes back to the first screen.")]
+    [SerializeField] private Sprite endCard = null;
+    [SerializeField] private float endCardTime = 5f;
+
     private static ScreenTransition instance = null;
     private Image black = null;
+    private Image card = null;
 
     // A loaded scene comes in with the second half of the transition.
     private bool isComingIn = false;
@@ -100,6 +106,52 @@ public class ScreenTransition : MonoBehaviour
         Instance.StartCoroutine(Instance.LoadRoutine(a_scene, a_arrival));
     }
 
+    /// <summary>
+    /// LoadScene once the text box has closed (doors and elevators chosen in a conversation).
+    /// </summary>
+    public static void LoadSceneAfterDialogue(string a_scene, string a_arrival)
+    {
+        Instance.StartCoroutine(Instance.AfterDialogue(() => LoadScene(a_scene, a_arrival)));
+    }
+
+    /// <summary>
+    /// The end of the demo: out to black, the end card, then the first scene of the build.
+    /// </summary>
+    public static void EndDemo()
+    {
+        Instance.StartCoroutine(Instance.AfterDialogue(() => Instance.StartCoroutine(Instance.EndRoutine())));
+    }
+
+    private IEnumerator AfterDialogue(System.Action a_then)
+    {
+        yield return new WaitWhile(() => DialogueManager.instance != null && DialogueManager.instance.IsOpen);
+        a_then();
+    }
+
+    private IEnumerator EndRoutine()
+    {
+        PlayerController player = FindAnyObjectByType<PlayerController>();
+        if (player != null)
+        {
+            player.EnterCutscene(null);
+        }
+        SaveGame.Save();
+        yield return Out();
+
+        if (endCard != null)
+        {
+            card.sprite = endCard;
+            card.enabled = true;
+            float until = Time.unscaledTime + endCardTime;
+            yield return new WaitForSecondsRealtime(1f);
+            yield return new WaitUntil(() => Time.unscaledTime >= until || Input.GetMouseButtonDown(0) || Input.anyKeyDown);
+            card.enabled = false;
+        }
+
+        isComingIn = true;
+        LevelLoader.Load(SaveGame.FirstScene);
+    }
+
     private IEnumerator LoadRoutine(string a_scene, string a_arrival)
     {
         yield return Out();
@@ -143,6 +195,7 @@ public class ScreenTransition : MonoBehaviour
         }
         instance = this;
         black = CreateOverlay(transform);
+        card = CreateCard(black.transform.parent);
         SceneManager.sceneLoaded += HandleSceneLoaded;
     }
 
@@ -228,6 +281,21 @@ public class ScreenTransition : MonoBehaviour
         mosaicCamera.refResolutionX = baseResolutionX / size;
         mosaicCamera.refResolutionY = baseResolutionY / size;
         mosaicCamera.assetsPPU = basePixelsPerUnit / size;
+    }
+
+    private static Image CreateCard(Transform a_canvas)
+    {
+        GameObject imageObject = new GameObject("Card", typeof(RectTransform));
+        imageObject.transform.SetParent(a_canvas, false);
+        RectTransform rect = (RectTransform)imageObject.transform;
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.sizeDelta = Vector2.zero;
+        Image image = imageObject.AddComponent<Image>();
+        image.preserveAspect = true;
+        image.raycastTarget = false;
+        image.enabled = false;
+        return image;
     }
 
     private static Image CreateOverlay(Transform a_parent)

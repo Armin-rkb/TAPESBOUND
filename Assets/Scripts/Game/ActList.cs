@@ -28,6 +28,8 @@ public class ActList : ScriptableObject
         public List<Item> items = new List<Item>();
         public int money = 0;
         public List<CharacterProfile> party = new List<CharacterProfile>();
+        [Tooltip("Quests that are going on at the start. Their steps follow the flags above.")]
+        public List<Quest> quests = new List<Quest>();
         [Tooltip("Off: the scene's own outfit.")]
         public bool setOutfit = false;
         public PlayerOutfit outfit = PlayerOutfit.Default;
@@ -39,4 +41,14 @@ public class ActList : ScriptableObject
     {
         return Resources.Load<ActList>(ResourcePath);
     }
+
+    /// <summary>
+    /// Checkpoints inside the acts, for the debug menu (Resources/Checkpoints).
+    /// </summary>
+    public static ActList LoadCheckpoints()
+    {
+        return Resources.Load<ActList>(CheckpointsPath);
+    }
+
+    public const string CheckpointsPath = "Checkpoints";
 }

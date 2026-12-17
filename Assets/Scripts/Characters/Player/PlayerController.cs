@@ -462,9 +462,8 @@ public class PlayerController : MonoBehaviour
 
     private void OnEnable()
     {
-        // TODO: Replace this!
-        PlayableDirector playableDirector = FindAnyObjectByType<PlayableDirector>();
-        if (playableDirector)
+        // Every cutscene of the scene holds the player while it plays (a scene can have several).
+        foreach (PlayableDirector playableDirector in FindObjectsByType<PlayableDirector>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
             playableDirector.played += EnterCutscene;
             playableDirector.stopped += ExitCutscene;
@@ -476,9 +475,7 @@ public class PlayerController : MonoBehaviour
 
     private void OnDisable()
     {
-        // TODO: Replace this!
-        PlayableDirector playableDirector = FindAnyObjectByType<PlayableDirector>();
-        if (playableDirector)
+        foreach (PlayableDirector playableDirector in FindObjectsByType<PlayableDirector>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
             playableDirector.played -= EnterCutscene;
             playableDirector.stopped -= ExitCutscene;

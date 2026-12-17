@@ -132,6 +132,10 @@ public static class ActSelect
         {
             PlayerInventory.Restore(a_act.items, a_act.money);
         }
+        foreach (Quest quest in a_act.quests)
+        {
+            QuestManager.StartQuest(quest, false);
+        }
         if (a_act.party.Count > 0)
         {
             PartyManager.Restore(a_act.party, a_act.party);

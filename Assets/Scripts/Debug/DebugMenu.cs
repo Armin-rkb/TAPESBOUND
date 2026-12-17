@@ -341,6 +341,7 @@ public class DebugMenu : MonoBehaviour
         return new List<Row>
         {
             Entry("Jump to an act >", () => Push("JUMP TO AN ACT", ActRows)),
+            Entry("Jump to a checkpoint >", () => Push("JUMP TO A CHECKPOINT", CheckpointRows)),
             Entry("Jump to a scene >", () => Push("JUMP TO A SCENE", SceneRows)),
             Entry("Flags >", () => Push("FLAGS", FlagRows)),
             Entry("Quests >", () => Push("QUESTS", QuestRows)),
@@ -377,6 +378,21 @@ public class DebugMenu : MonoBehaviour
             foreach (ActList.Act act in acts.acts)
             {
                 list.Add(Entry(act.title, () => { Close(); ActSelect.Begin(act); }));
+            }
+        }
+        list.Add(Entry("< Back", Back));
+        return list;
+    }
+
+    private List<Row> CheckpointRows()
+    {
+        List<Row> list = new List<Row>();
+        ActList checkpoints = ActList.LoadCheckpoints();
+        if (checkpoints != null)
+        {
+            foreach (ActList.Act checkpoint in checkpoints.acts)
+            {
+                list.Add(Entry(checkpoint.title, () => { Close(); ActSelect.Begin(checkpoint); }));
             }
         }
         list.Add(Entry("< Back", Back));

@@ -74,6 +74,24 @@ public class EventBehaviour : ScriptableObject
         ActSelect.Ask();
     }
 
+    /// <summary>
+    /// Go to another scene with the area transition, e.g. from the elevator: "Studio Floor 6|FromElevator"
+    /// (the part after | is the SceneArrival). Waits until the text box has closed.
+    /// </summary>
+    public void GoToScene(string a_sceneAndArrival)
+    {
+        string[] parts = (a_sceneAndArrival ?? "").Split('|');
+        ScreenTransition.LoadSceneAfterDialogue(parts[0], parts.Length > 1 ? parts[1] : null);
+    }
+
+    /// <summary>
+    /// The end of the demo: after the text box closes, the "To be continued" card, then the first screen.
+    /// </summary>
+    public void EndDemo()
+    {
+        ScreenTransition.EndDemo();
+    }
+
     public void GiveMoney(int a_amount)
     {
         DialogueCommand.GiveMoney(a_amount, false);
