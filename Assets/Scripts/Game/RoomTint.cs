@@ -7,6 +7,7 @@ using UnityEngine;
 /// also reaches someone who walks in or joins later. Turn the light on with SetLit (from a dialogue or
 /// cutscene) and everybody fades back to their own colours; they get them back too when this goes away.
 /// </summary>
+[DefaultExecutionOrder(9000)]
 public class RoomTint : MonoBehaviour
 {
     [Tooltip("Multiplied with the colour of every character. White is no change.")]
@@ -32,6 +33,12 @@ public class RoomTint : MonoBehaviour
         light = targetLight = startLit ? 1f : 0f;
     }
 
+    // Dark from the first frame on.
+    private void Start()
+    {
+        Tint();
+    }
+
     /// <summary>
     /// Light the room up (true) or make it dark again.
     /// </summary>
@@ -52,6 +59,11 @@ public class RoomTint : MonoBehaviour
     private void LateUpdate()
     {
         light = fadeTime > 0f ? Mathf.MoveTowards(light, targetLight, Time.deltaTime / fadeTime) : targetLight;
+        Tint();
+    }
+
+    private void Tint()
+    {
         Color tint = CurrentTint;
 
         foreach (SpriteRenderer character in FindCharacters())

@@ -414,6 +414,18 @@ public class SaveGameRunner : MonoBehaviour
     }
 
     /// <summary>
+    /// For testing a web build: put on clothes by name.
+    /// unityInstance.SendMessage("Save Game", "SetOutfit", "Pajama")
+    /// </summary>
+    public void SetOutfit(string a_outfit)
+    {
+        if (System.Enum.TryParse(a_outfit, true, out PlayerOutfit outfit))
+        {
+            PlayerController.SetOutfit(outfit);
+        }
+    }
+
+    /// <summary>
     /// For testing a web build: set a story flag, "!flag" clears it.
     /// unityInstance.SendMessage("Save Game", "SetFlag", "banana_blessed")
     /// </summary>

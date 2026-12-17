@@ -8,6 +8,7 @@ using UnityEngine;
 /// clothes shows up.
 /// unityInstance.SendMessage("Save Game", "TraceSprites", "3")   (seconds, then it logs by itself)
 /// </summary>
+[DefaultExecutionOrder(10001)]
 public class SpriteTrace : MonoBehaviour
 {
     private class Track
