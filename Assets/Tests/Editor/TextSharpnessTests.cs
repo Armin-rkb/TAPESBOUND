@@ -35,6 +35,56 @@ public class TextSharpnessTests
     }
 
     [Test]
+    public void TextsMoveToTheNearestWholePixel()
+    {
+        Assert.AreEqual(0.5f, PixelSnapText.SnapDelta(127.5f), 0.0001f, "Centred text of an odd width");
+        Assert.AreEqual(0f, PixelSnapText.SnapDelta(128f), 0.0001f);
+        Assert.AreEqual(-0.25f, PixelSnapText.SnapDelta(10.25f), 0.0001f);
+        Assert.AreEqual(0.25f, PixelSnapText.SnapDelta(-3.25f), 0.0001f);
+        Assert.AreEqual(0.5f, PixelSnapText.SnapDelta(-0.5f), 0.0001f, "Halves always go the same way");
+    }
+
+    [Test]
+    public void ACentredTextOfOddWidthIsMovedOntoThePixelGrid()
+    {
+        GameObject canvasObject = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
+        try
+        {
+            RectTransform canvasRect = (RectTransform)canvasObject.transform;
+            canvasRect.sizeDelta = new Vector2(256f, 224f);
+            GameObject textObject = new GameObject("Text", typeof(RectTransform), typeof(UnityEngine.UI.Text));
+            textObject.transform.SetParent(canvasObject.transform, false);
+            ((RectTransform)textObject.transform).anchoredPosition = new Vector2(0.5f, 0.25f);
+            UnityEngine.UI.Text text = textObject.GetComponent<UnityEngine.UI.Text>();
+            text.font = AssetDatabase.LoadAssetAtPath<Font>(FontPath);
+            text.fontSize = 16;
+            text.text = "Click or tap to start";
+            PixelSnapText snap = textObject.AddComponent<PixelSnapText>();
+
+            UnityEngine.UI.VertexHelper vertices = new UnityEngine.UI.VertexHelper();
+            vertices.AddVert(new Vector3(-20.5f, 3.25f, 0f), Color.white, Vector2.zero);
+            vertices.AddVert(new Vector3(-10.5f, 3.25f, 0f), Color.white, Vector2.zero);
+            snap.ModifyMesh(vertices);
+            UIVertex first = default;
+            vertices.PopulateUIVertex(ref first, 0);
+            UIVertex second = default;
+            vertices.PopulateUIVertex(ref second, 1);
+            // Measured from the canvas corner, as the pixels of the picture are.
+            Vector3 inCanvas = canvasRect.InverseTransformPoint(textObject.transform.TransformPoint(first.position));
+            float x = inCanvas.x - canvasRect.rect.xMin;
+            float y = inCanvas.y - canvasRect.rect.yMin;
+            Assert.AreEqual(Mathf.Round(x), x, 0.001f, "On a whole pixel across");
+            Assert.AreEqual(Mathf.Round(y), y, 0.001f, "On a whole pixel down");
+            Assert.AreEqual(10f, second.position.x - first.position.x, 0.001f, "The text keeps its shape");
+            vertices.Dispose();
+        }
+        finally
+        {
+            Object.DestroyImmediate(canvasObject);
+        }
+    }
+
+    [Test]
     public void ScreenUiScalesByWholeNumbers()
     {
         foreach (Vector2 screen in new[] { new Vector2(1374, 792), new Vector2(1920, 1080), new Vector2(1536, 864), new Vector2(1280, 720), new Vector2(1170, 2532), new Vector2(2532, 1170), new Vector2(1081, 2402) })

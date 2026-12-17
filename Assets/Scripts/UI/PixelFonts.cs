@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 /// <summary>
 /// Keeps the letters of the pixel font sharp. The UI draws text from a texture the font fills with
@@ -18,11 +19,46 @@ public static class PixelFonts
         SceneManager.sceneLoaded -= HandleSceneLoaded;
         SceneManager.sceneLoaded += HandleSceneLoaded;
         SharpenAll();
+
+        // Texts are also made while playing (quest log, notices), look for new ones now and then.
+        GameObject watcher = new GameObject("Pixel Fonts") { hideFlags = HideFlags.HideAndDontSave };
+        Object.DontDestroyOnLoad(watcher);
+        watcher.AddComponent<Watcher>();
     }
 
     private static void HandleSceneLoaded(Scene a_scene, LoadSceneMode a_mode)
     {
         SharpenAll();
+        SnapAllTexts();
+    }
+
+    /// <summary>
+    /// Every text on whole pixels (see PixelSnapText).
+    /// </summary>
+    public static void SnapAllTexts()
+    {
+        foreach (Text text in Object.FindObjectsByType<Text>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (text.GetComponent<PixelSnapText>() == null)
+            {
+                text.gameObject.AddComponent<PixelSnapText>();
+            }
+        }
+    }
+
+    private class Watcher : MonoBehaviour
+    {
+        private float nextCheck = 0f;
+
+        private void Update()
+        {
+            if (Time.unscaledTime < nextCheck)
+            {
+                return;
+            }
+            nextCheck = Time.unscaledTime + 0.25f;
+            SnapAllTexts();
+        }
     }
 
     /// <summary>
